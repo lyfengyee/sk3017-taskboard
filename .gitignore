@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# 环境变量
+.env
+
+# IDE
+.idea/
+.vscode/
+
+# 助手工作目录
+.workbuddy/
+
+# Flask 实例目录（含 sqlite 库、上传文件）
+instance/
+
+# 数据库导出（不提交）
+database/*.dump
+
+# 系统
+Thumbs.db
+.DS_Store
