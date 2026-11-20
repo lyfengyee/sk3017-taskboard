@@ -82,3 +82,31 @@ class Task(db.Model):
     board = db.relationship("Board")
     assignee = db.relationship("User", foreign_keys=[assignee_id])
     creator = db.relationship("User", foreign_keys=[creator_id])
+
+    # 状态与优先级的界面文案、样式类，模板里直接用，不在模板写 if
+    STATUS_LABELS = {"todo": "待办", "doing": "进行中", "done": "已完成"}
+    PRIORITY_LABELS = {"high": "高", "medium": "中", "low": "低"}
+    PRIORITY_CLASSES = {"high": "chip-hi", "medium": "chip-mid", "low": "chip-low"}
+    PRIORITY_DOTS = {"high": "dot-hi", "medium": "dot-mid", "low": "dot-low"}
+
+    @property
+    def status_label(self):
+        return self.STATUS_LABELS.get(self.status, self.status)
+
+    @property
+    def priority_label(self):
+        return self.PRIORITY_LABELS.get(self.priority, self.priority)
+
+    @property
+    def priority_class(self):
+        return self.PRIORITY_CLASSES.get(self.priority, "chip-low")
+
+    @property
+    def priority_dot(self):
+        return self.PRIORITY_DOTS.get(self.priority, "dot-low")
+
+    @property
+    def due_text(self):
+        """卡片上的截止日期，没填就显示未定。"""
+        return self.due_date.strftime("%m-%d") if self.due_date else "未定"
+
