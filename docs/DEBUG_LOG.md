@@ -25,6 +25,23 @@
   - 目录"凭空消失"先看 `$Recycle.Bin`，Windows 上被删的东西十有八九还在里面，比重写快得多。
   - 遇到 `index.lock` / `AUTO_MERGE.lock` 报"another git process"：先确认没有 git 进程，再删锁文件，别急着删仓库。
 
+### 同日 14:47 复现一次，规律确认了
+
+下午提交应用入口时又栽了同样的跟头，现象一模一样：`fatal: ... is not a valid object` + `stash failed`，然后 `.git` 进回收站（这次 134 条记录），但**工作区文件都在**，只有仓库丢了。
+
+两次对比之后条件很明确：
+
+| | 第一次 10:03 | 第二次 14:47 | 成功的那次 |
+|---|---|---|---|
+| 工作区状态 | 有未提交改动 | 有 10 个文件处于缺失（D）状态 | `git status` 输出 0 行 |
+| 结果 | .git 进回收站 | .git 进回收站 | 合并正常 |
+
+所以规律是：**`git switch` / `git merge` 时工作区只要有未提交的改动或文件缺失，git 内部要先做一次类似 autostash 的保护动作，这一步在这台机器上会失败，并把 `.git` 整个挪进回收站**。工作区干净时同样的命令一点问题没有。
+
+这次的处理：清掉 merge 中断留下的 `.git/index.lock`、`AUTO_MERGE.lock`、`HEAD.lock`、`packed-refs.lock` → `git restore .` 让 `git status` 归零 → 再合并，一次过。
+
+**以后固定流程**：`git status` 必须 0 行才允许动手，脏了就先 commit 或 restore；这个仓库的 switch/merge 前不省这一步。
+
 ---
 
 ## 待记录
