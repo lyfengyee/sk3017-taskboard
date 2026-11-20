@@ -33,7 +33,9 @@ ClassDesign/
 │   ├── api/                   # Ajax 接口（任务 CRUD、拖拽状态流转）
 │   ├── static/                # css / js
 │   └── templates/             # 页面模板
-├── database/                  # 建库脚本、seed 数据脚本（.sql）
+├── database/
+│   ├── schema.sql             # 建库建表（可重复执行）
+│   └── seed.sql               # 测试数据（可重复执行）
 ├── docs/
 │   ├── SK3017课程设计报告（学生填写模板）.docx
 │   ├── DEVELOPMENT_LOG.md     # 开发日志（必交）
@@ -44,24 +46,37 @@ ClassDesign/
 
 ## 运行说明
 
-> 代码尚未开始实现，以下命令在 M0 骨架完成后按实际实现修订。
+> 数据库已完成，应用代码尚未实现，启动命令在 M0 完成后按实际实现修订。
+
+### 1. 数据库（已完成，可重复执行）
 
 ```bash
-# 1. 建虚拟环境并装依赖
+# schema.sql 里自带 CREATE DATABASE 与 USE，不用手工先建库
+mysql -u root -p --default-character-set=utf8mb4 < database/schema.sql
+mysql -u root -p --default-character-set=utf8mb4 kanban < database/seed.sql
+```
+
+建出来的是 `kanban` 库，四张表：`users`、`boards`、`board_members`、`tasks`。
+
+### 2. 前端原型预览（无需 Python 依赖）
+
+```bash
+python -m http.server 8123 --directory app
+# 浏览器打开 http://127.0.0.1:8123/templates/board/index.html
+```
+
+页面引用的是 `/static/...` 绝对路径，必须走 http 访问，直接双击 html 会丢样式。
+
+### 3. 启动应用（待实现）
+
+```bash
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 
-# 2. 初始化数据库（先建库，再执行脚本）
-mysql -u root -p -e "CREATE DATABASE kanban DEFAULT CHARSET utf8mb4;"
-mysql -u root -p kanban < database/schema.sql
-mysql -u root -p kanban < database/seed.sql
-
-# 3. 配置环境变量（或直接改 app/config.py）
 set DATABASE_URL=mysql+pymysql://root:你的密码@localhost:3306/kanban?charset=utf8mb4
 set SECRET_KEY=dev-secret
 
-# 4. 启动
 python run.py
 # 打开 http://127.0.0.1:5000
 ```
@@ -70,17 +85,21 @@ python run.py
 
 | 账号 | 密码 | 说明 |
 |---|---|---|
-| 待补 | 待补 | 主账号，负责若干任务 |
-| 待补 | 待补 | 副账号，用于验证"只能编辑自己负责的任务" |
+| `li` | `123456` | 李明，协作圈 owner，任务负责人之一 |
+| `wang` | `123456` | 王芳，协作圈 member，用于验证"只能编辑自己负责的任务" |
+
+圈子「团队任务看板」邀请码：`KANBAN26`。
 
 ## 功能清单
 
 | 模块 | 功能 | 状态 |
 |---|---|---|
+| 数据库 | 四张表 + 测试数据 | 已完成 |
+| 界面 | 三栏布局、深色主题、面板显隐开关 | 静态原型完成 |
 | 认证 | 注册 / 登录 / 登出，未登录接口返回 401 | 未开始 |
-| 看板 | 三列展示（待办 / 进行中 / 已完成） | 未开始 |
-| 任务 | 新建、编辑、删除（Ajax） | 未开始 |
-| 拖拽 | 卡片跨列拖动，落列即写库，刷新不丢 | 未开始 |
+| 看板 | 三列展示（待办 / 进行中 / 已完成） | 静态原型完成 |
+| 任务 | 新建、编辑、删除（Ajax） | 未开始（原型可临时添加，不落库） |
+| 拖拽 | 卡片跨列拖动，落列即写库，刷新不丢 | 前端可拖，未持久化 |
 | 筛选 | 按负责人、按优先级（高 / 中 / 低） | 未开始 |
 | 权限 | 登录后只能编辑自己负责的任务，看板全局可见 | 未开始 |
 | 异常 | 未登录拦截、网络失败提示、后端校验失败提示 | 未开始 |

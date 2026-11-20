@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>团队任务看板</title>
+  <link rel="stylesheet" href="/static/css/board.css">
+</head>
+<body>
+
+  <!-- 顶部栏 -->
+  <header class="topbar">
+    <a class="brand" href="#">
+      <span class="brand-logo">K</span>
+      <span class="brand-name">看板</span>
+    </a>
+
+    <label class="search">
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle>
+        <path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+      </svg>
+      <input type="search" placeholder="搜索任务" aria-label="搜索任务">
+    </label>
+
+    <div class="topbar-right">
+      <button class="btn-create" id="btn-create">＋ 新建任务</button>
+      <span class="pill-days">第 12 周</span>
+      <button class="icon-btn" title="通知" aria-label="通知">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M18 15V10a6 6 0 1 0-12 0v5l-1.5 2.5h15L18 15Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path>
+          <path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6"></path>
+        </svg>
+      </button>
+      <button class="icon-btn" title="帮助" aria-label="帮助">?</button>
+      <div class="avatar" title="李同学">李</div>
+    </div>
+  </header>
+
+  <!-- 工作区 -->
+  <main class="workspace" id="workspace">
+
+    <!-- 收件箱 -->
+    <section class="panel inbox" id="panel-inbox" aria-label="收件箱">
+      <div class="panel-head">
+        <span class="panel-icon">📥</span>
+        <h2>收件箱</h2>
+        <span class="count">2</span>
+        <button class="icon-btn panel-menu" aria-label="更多">⋯</button>
+      </div>
+
+      <form class="inline-add" onsubmit="return false;">
+        <input type="text" placeholder="添加任务卡片" aria-label="添加任务卡片">
+      </form>
+
+      <div class="inbox-list">
+        <article class="mini-card">
+          <h4>看完课程设计要求</h4>
+          <p>拆好 M0 到 M6 七个里程碑</p>
+          <div class="mini-meta">
+            <span class="chip chip-low">低</span>
+            <span class="mini-time">昨天</span>
+          </div>
+        </article>
+        <article class="mini-card">
+          <h4>确认两个测试账号</h4>
+          <p>一个负责人，一个旁观者</p>
+          <div class="mini-meta">
+            <span class="chip chip-mid">中</span>
+            <span class="mini-time">待处理</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 计划 -->
+    <section class="panel planner" id="panel-planner" aria-label="计划">
+      <div class="hero-card">
+        <button class="hero-close" aria-label="关闭">×</button>
+        <h3>今天要做什么？</h3>
+        <p>把任务拖到对应的列，截止日期当天的卡片会出现在下面。</p>
+        <button class="btn-ghost" id="hero-goto">去看板</button>
+      </div>
+
+      <div class="day-group">
+        <div class="day-head">
+          <strong>今天</strong>
+          <span>11 月 20 日 周五</span>
+        </div>
+        <p class="muted">今天没有安排</p>
+      </div>
+
+      <div class="day-group">
+        <div class="day-head">
+          <strong>明天</strong>
+          <span>11 月 21 日 周六</span>
+        </div>
+        <article class="plan-row">
+          <span class="dot dot-hi"></span>
+          <span class="plan-title">实现任务 CRUD 接口</span>
+          <span class="plan-owner">李</span>
+        </article>
+      </div>
+
+      <div class="day-group">
+        <div class="day-head">
+          <strong>周日</strong>
+          <span>11 月 22 日</span>
+        </div>
+        <article class="plan-row">
+          <span class="dot dot-hi"></span>
+          <span class="plan-title">设计数据库表结构</span>
+          <span class="plan-owner">李</span>
+        </article>
+      </div>
+
+      <div class="day-group">
+        <div class="day-head">
+          <strong>周一</strong>
+          <span>11 月 23 日</span>
+        </div>
+        <p class="muted">没有安排</p>
+      </div>
+    </section>
+
+    <!-- 看板 -->
+    <section class="panel board" id="panel-board" aria-label="看板">
+      <div class="panel-head">
+        <h2>我的看板</h2>
+        <span class="board-tag">题目四</span>
+        <button class="icon-btn panel-menu" aria-label="更多">⋯</button>
+      </div>
+
+      <div class="lists">
+
+        <!-- 待办 -->
+        <div class="list" data-status="todo">
+          <header class="list-head">
+            <h3>待办</h3>
+            <span class="list-count">3</span>
+            <button class="icon-btn list-menu" aria-label="更多">⋯</button>
+          </header>
+          <div class="cards" data-status="todo">
+            <article class="card" draggable="true">
+              <h4>设计数据库表结构</h4>
+              <p>users 与 tasks 两张表，状态用枚举</p>
+              <div class="card-meta">
+                <span class="chip chip-hi">高</span>
+                <span class="who" title="负责人：李">李</span>
+                <span class="due">11-22</span>
+              </div>
+            </article>
+            <article class="card" draggable="true">
+              <h4>编写登录页与看板页</h4>
+              <p>先出静态版，接口后接</p>
+              <div class="card-meta">
+                <span class="chip chip-mid">中</span>
+                <span class="who" title="负责人：王">王</span>
+                <span class="due">11-23</span>
+              </div>
+            </article>
+            <article class="card" draggable="true">
+              <h4>整理接口文档</h4>
+              <p>URL、方法、参数、返回值四项</p>
+              <div class="card-meta">
+                <span class="chip chip-low">低</span>
+                <span class="who" title="负责人：李">李</span>
+                <span class="due">11-25</span>
+              </div>
+            </article>
+          </div>
+          <button class="add-card">＋ 添加卡片</button>
+        </div>
+
+        <!-- 进行中 -->
+        <div class="list" data-status="doing">
+          <header class="list-head">
+            <h3>进行中</h3>
+            <span class="list-count">2</span>
+            <button class="icon-btn list-menu" aria-label="更多">⋯</button>
+          </header>
+          <div class="cards" data-status="doing">
+            <article class="card" draggable="true">
+              <h4>实现任务 CRUD 接口</h4>
+              <p>增删改走 Ajax，统一返回 code/msg/data</p>
+              <div class="card-meta">
+                <span class="chip chip-hi">高</span>
+                <span class="who" title="负责人：李">李</span>
+                <span class="due">11-21</span>
+              </div>
+            </article>
+            <article class="card" draggable="true">
+              <h4>拖拽持久化调试</h4>
+              <p>落列后调状态接口，刷新不丢</p>
+              <div class="card-meta">
+                <span class="chip chip-mid">中</span>
+                <span class="who" title="负责人：王">王</span>
+                <span class="due">11-24</span>
+              </div>
+            </article>
+          </div>
+          <button class="add-card">＋ 添加卡片</button>
+        </div>
+
+        <!-- 已完成 -->
+        <div class="list" data-status="done">
+          <header class="list-head">
+            <h3>已完成</h3>
+            <span class="list-count">2</span>
+            <button class="icon-btn list-menu" aria-label="更多">⋯</button>
+          </header>
+          <div class="cards" data-status="done">
+            <article class="card is-done" draggable="true">
+              <h4>搭建项目骨架并推送 Gitee</h4>
+              <p>目录、README、文档框架已上线</p>
+              <div class="card-meta">
+                <span class="chip chip-low">低</span>
+                <span class="who" title="负责人：李">李</span>
+                <span class="due">11-19</span>
+              </div>
+            </article>
+            <article class="card is-done" draggable="true">
+              <h4>读完课程设计要求</h4>
+              <p>确定走路线 B，选题目四</p>
+              <div class="card-meta">
+                <span class="chip chip-low">低</span>
+                <span class="who" title="负责人：王">王</span>
+                <span class="due">11-18</span>
+              </div>
+            </article>
+          </div>
+          <button class="add-card">＋ 添加卡片</button>
+        </div>
+
+      </div>
+    </section>
+
+    <p class="empty-hint" id="empty-hint">三个面板都关掉了，点下面的选项重新打开</p>
+  </main>
+
+  <!-- 底部选项 -->
+  <nav class="bottom-nav" aria-label="面板显示选项">
+    <button class="nav-btn is-on" data-target="panel-inbox" aria-pressed="true">
+      <span class="nav-ico">📥</span>收件箱
+    </button>
+    <button class="nav-btn is-on" data-target="panel-planner" aria-pressed="true">
+      <span class="nav-ico">📅</span>计划
+    </button>
+    <button class="nav-btn is-on" data-target="panel-board" aria-pressed="true">
+      <span class="nav-ico">🗂️</span>看板
+    </button>
+  </nav>
+
+  <script src="/static/js/board.js"></script>
+</body>
+</html>
