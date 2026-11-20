@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 团队任务看板</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+<body data-page="login">
+
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <header class="auth-brand">
+        <span class="brand-logo">K</span>
+        <div class="brand-text">
+          <h1>欢迎回来</h1>
+          <p>登录后继续管理团队任务</p>
+        </div>
+      </header>
+
+      <form id="auth-form" novalidate>
+        <label class="field">
+          <span class="field-label">用户名</span>
+          <input type="text" id="username" name="username" placeholder="输入用户名，例如 李明"
+                 autocomplete="username" maxlength="20">
+          <span class="field-error" id="err-username"></span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">密码</span>
+          <div class="pwd-wrap">
+            <input type="password" id="password" name="password" placeholder="8 位，含字母和数字"
+                   autocomplete="current-password" maxlength="32">
+            <button type="button" class="pwd-toggle" id="pwd-toggle">显示</button>
+          </div>
+          <span class="field-error" id="err-password"></span>
+        </label>
+
+        <button class="btn-submit" type="submit" id="submit-btn">登录</button>
+
+        <p class="form-msg" id="form-msg" role="status"></p>
+      </form>
+
+      <footer class="auth-foot">
+        还没有账号？<a href="{{ url_for('auth.register') }}">注册一个</a>
+      </footer>
+
+      <p class="auth-note">用户名可以重名，登录时用密码区分同名账号；登录后右上角显示为"用户名#id"。</p>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+</body>
+</html>

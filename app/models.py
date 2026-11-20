@@ -1,0 +1,84 @@
+"""ORM 模型，与 database/schema.sql 一一对应。
+
+注意：建表以 schema.sql 为准，模型只做映射，不要用 db.create_all() 建表，
+否则枚举和注释会与脚本里写的不一致。
+"""
+from datetime import datetime
+
+from flask_login import UserMixin
+
+from .extensions import db
+
+
+class User(UserMixin, db.Model):
+    """用户：id 是 4 位唯一标识，username 允许重名。"""
+
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(50), nullable=False, index=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    email = db.Column(db.String(120))
+    avatar_color = db.Column(db.String(7), nullable=False, default="#579dff")
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    def __repr__(self):
+        return f"<User {self.username}#{self.id}>"
+
+    @property
+    def label(self):
+        """界面上统一显示成 用户名#id。"""
+        return f"{self.username}#{self.id}"
+
+
+class Board(db.Model):
+    """多人协作圈。"""
+
+    __tablename__ = "boards"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.String(255))
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    invite_code = db.Column(db.String(8), nullable=False, unique=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    owner = db.relationship("User", foreign_keys=[owner_id])
+    members = db.relationship("BoardMember", back_populates="board", cascade="all, delete-orphan")
+
+
+class BoardMember(db.Model):
+    """协作圈成员，复合主键 (board_id, user_id)。"""
+
+    __tablename__ = "board_members"
+
+    board_id = db.Column(db.Integer, db.ForeignKey("boards.id"), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    role = db.Column(db.Enum("owner", "member"), nullable=False, default="member")
+    joined_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    board = db.relationship("Board", back_populates="members")
+    user = db.relationship("User")
+
+
+class Task(db.Model):
+    """待办事务（卡片）。"""
+
+    __tablename__ = "tasks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    board_id = db.Column(db.Integer, db.ForeignKey("boards.id"), nullable=False)
+    title = db.Column(db.String(120), nullable=False)
+    description = db.Column(db.Text)
+    status = db.Column(db.Enum("todo", "doing", "done"), nullable=False, default="todo")
+    priority = db.Column(db.Enum("high", "medium", "low"), nullable=False, default="medium")
+    assignee_id = db.Column(db.Integer, db.ForeignKey("users.id"))
+    creator_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    due_date = db.Column(db.Date)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.now, onupdate=datetime.now)
+
+    board = db.relationship("Board")
+    assignee = db.relationship("User", foreign_keys=[assignee_id])
+    creator = db.relationship("User", foreign_keys=[creator_id])

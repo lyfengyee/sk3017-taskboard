@@ -19,18 +19,20 @@ DROP TABLE IF EXISTS users;
 
 -- -----------------------------------------------------------
 -- 1. 用户信息表
+-- id：4 位用户 ID（1000-9999），注册时随机生成、查重，不用自增
+-- username：允许重名；登录时按用户名查出候选，再逐个校验密码
+-- 密码规则：8 位，必须同时含字母和数字（后端校验）
 -- -----------------------------------------------------------
 CREATE TABLE users (
-  id            INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
-  username      VARCHAR(50)  NOT NULL                COMMENT '登录名',
+  id            INT UNSIGNED NOT NULL                COMMENT '4 位用户 ID（1000-9999）',
+  username      VARCHAR(50)  NOT NULL                COMMENT '用户名，允许重名',
   password_hash VARCHAR(255) NOT NULL                COMMENT 'werkzeug 密码哈希',
-  display_name  VARCHAR(50)  NOT NULL                COMMENT '显示名，卡片头像取首字',
   email         VARCHAR(120) DEFAULT NULL            COMMENT '邮箱，可空',
   avatar_color  CHAR(7)      NOT NULL DEFAULT '#579dff' COMMENT '头像底色',
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (id),
-  UNIQUE KEY uk_users_username (username)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户信息表';
+  KEY idx_users_username (username)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户信息表（4 位 id 主键，用户名可重名）';
 
 -- -----------------------------------------------------------
 -- 2. 多人协作圈表（看板 / 协作空间）

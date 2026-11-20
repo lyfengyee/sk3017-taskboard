@@ -33,10 +33,11 @@
 ### 2026-11-20（周五）前端原型 + MySQL 建库 —— 🚩 M0
 **今日进展**：
 1. **前端静态原型**：照 Trello 深色界面截图做三栏布局——左边收件箱、中间计划、右边看板，顶部栏加搜索与"新建任务"，底部三个选项（收件箱 / 计划 / 看板）控制对应面板显隐。看板三列各自带色条，卡片显示标题、描述、优先级、负责人、截止日期；原生 Drag & Drop 可以跨列拖动，落列会给"已完成"加删除线样式并实时更新列计数；每列能内联新增卡片，收件箱回车能快速记录。目前数据全写在前端，刷新即还原。
-2. **MySQL 建库**：连本机 MySQL 8.0.42（127.0.0.1:3306），建 `kanban` 库（utf8mb4），写 `database/schema.sql` 建四张表：`users` 用户信息、`boards` 多人协作圈、`board_members` 圈成员关联、`tasks` 待办事务；`database/seed.sql` 灌测试数据：li / 123456（李明）、wang / 123456（王芳），协作圈"团队任务看板"（邀请码 KANBAN26），7 条任务与前端卡片一一对应。两个脚本都先清再建，可重复执行。
-**遇到问题**：原计划只建"用户 / 待办事务 / 多人协作圈"三张表，但圈与用户是多对多，三张表放不下成员关系，硬塞成逗号分隔字符串后期查成员和权限全是坑，于是补了 `board_members` 关联表，用 (board_id, user_id) 复合主键。另外密码哈希是用标准库按 werkzeug 的 `pbkdf2:sha256:600000` 格式算的，本机没装 werkzeug 没法实测 `check_password_hash`，写登录功能时要先验证一次。
-**产出**：可交互的前端原型（`app/templates/board/index.html` + `static/css/board.css` + `static/js/board.js`）、可重复执行的建库与测试数据脚本。
-**里程碑**：M0 进行中（数据库已就绪，还差应用代码跑起来）。
+2. **MySQL 建库**：连本机 MySQL 8.0.42（127.0.0.1:3306），建 `kanban` 库（utf8mb4），写 `database/schema.sql` 建四张表：`users` 用户信息、`boards` 多人协作圈、`board_members` 圈成员关联、`tasks` 待办事务。用户表按要求改成：`id` 作 4 位唯一标识（1000-9999，注册时生成），`username` 去掉唯一约束、允许重名，界面统一显示 `用户名#id`；密码规则定为 8 位且必须含字母和数字。`database/seed.sql` 灌测试数据：李明 / kanban01（id 1001）、李明 / kanban02（id 1002，重名账号）、王芳 / wang2026（id 1003），协作圈"团队任务看板"（邀请码 KANBAN26），3 名成员、7 条任务与前端卡片一一对应。两个脚本都先清再建，可重复执行。
+3. **应用入口**：加 `run.py` 和 `app/__init__.py` 的应用工厂 `create_app()`，拆出 `config.py`（数据库 URI、SECRET_KEY，都能用环境变量覆盖）、`extensions.py`（db、login_manager）、`models.py`（四张表的 ORM 映射，User 带 `label` 属性直接拼 `用户名#id`）；注册 `auth`（/login、/register）和 `board`（/board）两个蓝图，根路径暂时跳看板，另加 `/healthz` 探活。建 `.venv` 装了 Flask 3.1.3 / Flask-SQLAlchemy 3.1.1 / Flask-Login 0.6.3 / PyMySQL，模板里的静态资源引用和跳转改成 `url_for`。`python run.py` 起来后 /login、/register、/board 全部 200，ORM 查到 3 个用户、1 个圈、7 条任务，两条同名"李明"分别取出 `李明#1001`、`李明#1002`。
+**遇到问题**：原计划只建"用户 / 待办事务 / 多人协作圈"三张表，但圈与用户是多对多，三张表放不下成员关系，硬塞成逗号分隔字符串后期查成员和权限全是坑，于是补了 `board_members` 关联表，用 (board_id, user_id) 复合主键。另外密码哈希是用标准库按 werkzeug 的 `pbkdf2:sha256:600000` 格式算的，本机没装 werkzeug 没法实测 `check_password_hash`，写登录功能时要先验证一次。接应用工厂时又踩了一个：先 `login_manager.init_app(app)` 却没写 `user_loader`，三个页面全 500（`Missing user_loader or request_loader`），补上 `@login_manager.user_loader` 才通——flask-login 在渲染模板时就会去加载当前用户，不是等到点了登录才触发。
+**产出**：可交互的前端原型（`app/templates/board/index.html` + `static/css/board.css` + `static/js/board.js`）、可重复执行的建库与测试数据脚本、可 `python run.py` 启动的 Flask 骨架（路由 + ORM 映射）。
+**里程碑**：M0 进行中（应用能跑起来了，还差登录逻辑与真实数据接入）。
 
 <!--
 以后每天照这个格式追加一条：
