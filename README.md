@@ -120,7 +120,7 @@ python run.py
 | 界面 | 三栏布局、深色主题、面板显隐开关 | 静态原型完成 |
 | 认证 | 注册 / 登录 / 登出，未登录接口返回 401 | 已完成（含密码规则、重名登录、用户名#id 展示） |
 | 看板 | 三列展示（待办 / 进行中 / 已完成） | 已完成（渲染库内真实任务，按截止日期分组） |
-| 任务 | 新建、编辑、删除（Ajax） | 未开始（原型可临时添加，不落库） |
+| 任务 | 新建、编辑、删除（Ajax） | 已完成（弹窗表单，保存不刷新页面） |
 | 拖拽 | 卡片跨列拖动，落列即写库，刷新不丢 | 前端可拖，未持久化 |
 | 筛选 | 按负责人、按优先级（高 / 中 / 低） | 未开始 |
 | 权限 | 登录后只能编辑自己负责的任务，看板全局可见 | 未开始 |
@@ -136,6 +136,9 @@ python run.py
 | POST | `/api/login` | 否 | `{username, password}` | `{id, username, label}` |
 | POST | `/api/logout` | 是 | 无 | `null` |
 | GET | `/api/me` | 是 | 无 | `{id, username, label}` |
+| POST | `/api/tasks` | 是 | `{title, description?, status?, priority?, assignee_id?, due_date?}` | 任务对象 |
+| PATCH | `/api/tasks/<id>` | 是 | 任意上述字段的子集 | 任务对象 |
+| DELETE | `/api/tasks/<id>` | 是 | 无 | `{id}` |
 | GET | `/healthz` | 否 | 无 | `{app}` |
 
 `label` 就是界面用的展示名，格式 `用户名#id`，例如 `李明#1001`。
