@@ -33,7 +33,26 @@
         </svg>
       </button>
       <button class="icon-btn" title="帮助" aria-label="帮助">?</button>
-      <div class="avatar" title="李同学">李</div>
+
+      <div class="user-menu">
+        <button class="avatar" id="user-btn" title="{{ current_user.label }}" aria-haspopup="true" aria-expanded="false">
+          {{ current_user.username[0] }}
+        </button>
+        <div class="user-popover" id="user-popover" hidden>
+          <div class="up-head">
+            <span class="avatar avatar-lg">{{ current_user.username[0] }}</span>
+            <div class="up-title">
+              <strong>{{ current_user.username }}#{{ current_user.id }}</strong>
+              <span>当前登录账号</span>
+            </div>
+          </div>
+          <dl class="up-meta">
+            <div><dt>用户名</dt><dd>{{ current_user.username }}</dd></div>
+            <div><dt>用户 ID</dt><dd>{{ current_user.id }}</dd></div>
+          </dl>
+          <button class="up-logout" id="btn-logout">退出登录</button>
+        </div>
+      </div>
     </div>
   </header>
 

@@ -8,8 +8,8 @@
 
 | 里程碑 | 达成日期 | 内容 | 验收标准（我自己的完成标志） |
 |---|---|---|---|
-| M0 项目启动 | | 环境、MySQL 建库、项目骨架 | `python run.py` 能跑，首页能通，数据库表建好 |
-| M1 认证模块 | | 注册 / 登录 / 登出，session 登录态 | 未登录访问接口返回 401，登录后能看到看板 |
+| M0 项目启动 | 11-20 | 环境、MySQL 建库、项目骨架、应用入口 | `python run.py` 能跑，页面能通，数据库表建好 |
+| M1 认证模块 | 11-20 | 注册 / 登录 / 登出，session 登录态 | 未登录访问接口返回 401，登录后能看到看板 |
 | M2 看板展示 | | 三列渲染，卡片字段齐全 | 三列按状态分组显示，负责人/优先级/截止日期都对 |
 | M3 任务 CRUD | | 新建、编辑、删除（全 Ajax） | 增删改不刷新页面，失败有明确提示 |
 | M4 拖拽持久化 | | 原生 Drag & Drop + 状态接口 | 拖拽后刷新页面位置不丢 |
@@ -35,9 +35,10 @@
 1. **前端静态原型**：照 Trello 深色界面截图做三栏布局——左边收件箱、中间计划、右边看板，顶部栏加搜索与"新建任务"，底部三个选项（收件箱 / 计划 / 看板）控制对应面板显隐。看板三列各自带色条，卡片显示标题、描述、优先级、负责人、截止日期；原生 Drag & Drop 可以跨列拖动，落列会给"已完成"加删除线样式并实时更新列计数；每列能内联新增卡片，收件箱回车能快速记录。目前数据全写在前端，刷新即还原。
 2. **MySQL 建库**：连本机 MySQL 8.0.42（127.0.0.1:3306），建 `kanban` 库（utf8mb4），写 `database/schema.sql` 建四张表：`users` 用户信息、`boards` 多人协作圈、`board_members` 圈成员关联、`tasks` 待办事务。用户表按要求改成：`id` 作 4 位唯一标识（1000-9999，注册时生成），`username` 去掉唯一约束、允许重名，界面统一显示 `用户名#id`；密码规则定为 8 位且必须含字母和数字。`database/seed.sql` 灌测试数据：李明 / kanban01（id 1001）、李明 / kanban02（id 1002，重名账号）、王芳 / wang2026（id 1003），协作圈"团队任务看板"（邀请码 KANBAN26），3 名成员、7 条任务与前端卡片一一对应。两个脚本都先清再建，可重复执行。
 3. **应用入口**：加 `run.py` 和 `app/__init__.py` 的应用工厂 `create_app()`，拆出 `config.py`（数据库 URI、SECRET_KEY，都能用环境变量覆盖）、`extensions.py`（db、login_manager）、`models.py`（四张表的 ORM 映射，User 带 `label` 属性直接拼 `用户名#id`）；注册 `auth`（/login、/register）和 `board`（/board）两个蓝图，根路径暂时跳看板，另加 `/healthz` 探活。建 `.venv` 装了 Flask 3.1.3 / Flask-SQLAlchemy 3.1.1 / Flask-Login 0.6.3 / PyMySQL，模板里的静态资源引用和跳转改成 `url_for`。`python run.py` 起来后 /login、/register、/board 全部 200，ORM 查到 3 个用户、1 个圈、7 条任务，两条同名"李明"分别取出 `李明#1001`、`李明#1002`。
-**遇到问题**：原计划只建"用户 / 待办事务 / 多人协作圈"三张表，但圈与用户是多对多，三张表放不下成员关系，硬塞成逗号分隔字符串后期查成员和权限全是坑，于是补了 `board_members` 关联表，用 (board_id, user_id) 复合主键。另外密码哈希是用标准库按 werkzeug 的 `pbkdf2:sha256:600000` 格式算的，本机没装 werkzeug 没法实测 `check_password_hash`，写登录功能时要先验证一次。接应用工厂时又踩了一个：先 `login_manager.init_app(app)` 却没写 `user_loader`，三个页面全 500（`Missing user_loader or request_loader`），补上 `@login_manager.user_loader` 才通——flask-login 在渲染模板时就会去加载当前用户，不是等到点了登录才触发。
-**产出**：可交互的前端原型（`app/templates/board/index.html` + `static/css/board.css` + `static/js/board.js`）、可重复执行的建库与测试数据脚本、可 `python run.py` 启动的 Flask 骨架（路由 + ORM 映射）。
-**里程碑**：M0 进行中（应用能跑起来了，还差登录逻辑与真实数据接入）。
+4. **认证接口**：写了 `app/api/` 蓝图，四个接口——`POST /api/register`（校验用户名与密码、随机分配 4 位 ID、注册即登录）、`POST /api/login`（按用户名查出全部候选、逐条校验密码，同名账号各进各的）、`POST /api/logout`、`GET /api/me`；统一响应 `{code, msg, data}`，未登录访问接口返 401 JSON、访问页面跳登录页。看板页加 `@login_required`，顶栏头像点击弹出用户卡片（显示 `用户名#id` 和用户 ID）、可以退出登录；登录页与注册页改成 fetch 调接口，不再用前端假数据。实测：7 位、纯数字、纯字母三种密码都被拒，带空格的用户名被拒，注册拿到 4 位 ID（如 4833）并自动登录；两条同名"李明"分别用 kanban01、kanban02 登录进 1001 和 1002；登出后 `/api/me` 返 401。
+**遇到问题**：原计划只建"用户 / 待办事务 / 多人协作圈"三张表，但圈与用户是多对多，三张表放不下成员关系，硬塞成逗号分隔字符串后期查成员和权限全是坑，于是补了 `board_members` 关联表，用 (board_id, user_id) 复合主键。另外密码哈希是用标准库按 werkzeug 的 `pbkdf2:sha256:600000` 格式算的，本机没装 werkzeug 没法实测 `check_password_hash`，写登录功能时要先验证一次——这条悬了一整天，今天装好依赖后第一时间验了，三个账号全部返回 True、错误密码返回 False，可以放心用。接应用工厂时又踩了一个：先 `login_manager.init_app(app)` 却没写 `user_loader`，三个页面全 500（`Missing user_loader or request_loader`），补上 `@login_manager.user_loader` 才通——flask-login 在渲染模板时就会去加载当前用户，不是等到点了登录才触发。
+**产出**：可交互的前端原型（`app/templates/board/index.html` + `static/css/board.css` + `static/js/board.js`）、可重复执行的建库与测试数据脚本、可 `python run.py` 启动的 Flask 应用（入口 + 路由 + ORM 映射 + 认证接口）。
+**里程碑**：M0 ✅、M1 ✅（认证闭环跑通，下一步接看板真实数据）。
 
 <!--
 以后每天照这个格式追加一条：

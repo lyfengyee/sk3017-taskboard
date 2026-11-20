@@ -133,7 +133,22 @@
     formMsg.className = 'form-msg' + (type ? ' is-' + type : '');
   }
 
-  /* ---------------- 提交 ---------------- */
+  /* ---------------- 提交（调后端接口） ---------------- */
+  function postJson(url, payload) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+    });
+  }
+
+  function restoreButton(text) {
+    submitBtn.disabled = false;
+    submitBtn.textContent = text;
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
 
@@ -148,36 +163,40 @@
       return;
     }
 
-    submitBtn.disabled = true;
-    setMessage(page === 'register' ? '正在创建账号…' : '正在登录…');
+    const username = usernameEl.value.trim();
+    const password = passwordEl.value;
+    const isRegister = page === 'register';
 
-    setTimeout(function () {
-      if (page === 'register') {
-        finishRegister(usernameEl.value.trim());
+    submitBtn.disabled = true;
+    submitBtn.textContent = isRegister ? '正在创建…' : '正在登录…';
+    setMessage(isRegister ? '正在创建账号…' : '正在登录…');
+
+    postJson(isRegister ? '/api/register' : '/api/login', {
+      username: username,
+      password: password
+    }).then(function (res) {
+      if (res.code !== 0) {
+        setMessage(res.msg || '操作失败', 'error');
+        restoreButton(isRegister ? '注册' : '登录');
+        return;
+      }
+
+      if (isRegister) {
+        showIdModal(res.data.id, res.data.username);
       } else {
         setMessage('登录成功，正在进入看板…', 'ok');
-        setTimeout(function () {
-          window.location.href = '/board';
-        }, 600);
+        window.location.href = '/board';
       }
-    }, 450);
+    }).catch(function () {
+      setMessage('网络连接失败，请检查服务是否启动', 'error');
+      restoreButton(isRegister ? '注册' : '登录');
+    });
   });
 
-  /* ---------------- 注册成功（模拟分配 4 位 ID） ---------------- */
-  const USED_IDS = [1001, 1002, 1003];
-
-  function randomUserId() {
-    let id;
-    do {
-      id = Math.floor(1000 + Math.random() * 9000);
-    } while (USED_IDS.indexOf(id) !== -1);
-    USED_IDS.push(id);
-    return id;
-  }
-
-  function finishRegister(name) {
-    const id = randomUserId();
+  /* ---------------- 注册成功：显示后端分配的 4 位 ID ---------------- */
+  function showIdModal(id, name) {
     const modal = document.getElementById('id-modal');
+    if (!modal) return;
     document.getElementById('new-id').textContent = String(id);
     document.getElementById('new-label').textContent = name + '#' + id;
     modal.hidden = false;
@@ -187,15 +206,12 @@
   const modalOk = document.getElementById('modal-ok');
   if (modalOk) {
     modalOk.addEventListener('click', function () {
-      window.location.href = '/login';
+      window.location.href = '/board';
     });
   }
 
   document.addEventListener('keydown', function (e) {
     const modal = document.getElementById('id-modal');
-    if (e.key === 'Escape' && modal && !modal.hidden) window.location.href = 'login.html';
+    if (e.key === 'Escape' && modal && !modal.hidden) window.location.href = '/board';
   });
-
-  /* ---------------- 原型提示 ---------------- */
-  console.info('[auth] 静态原型：表单只做前端校验，未调用后端接口，注册的 ID 是本地随机生成的。');
 })();
