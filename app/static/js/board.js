@@ -238,5 +238,50 @@
     });
   }
 
+  /* ---------------- 用户菜单 ---------------- */
+  const userBtn = document.getElementById('user-btn');
+  const userPopover = document.getElementById('user-popover');
+  const logoutBtn = document.getElementById('btn-logout');
+
+  function closePopover() {
+    if (!userPopover || userPopover.hidden) return;
+    userPopover.hidden = true;
+    if (userBtn) userBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  if (userBtn && userPopover) {
+    userBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const willOpen = userPopover.hidden;
+      userPopover.hidden = !willOpen;
+      userBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    document.addEventListener('click', function (e) {
+      if (userPopover.hidden) return;
+      if (userPopover.contains(e.target)) return;
+      closePopover();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closePopover();
+    });
+  }
+
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', function () {
+      logoutBtn.disabled = true;
+      logoutBtn.textContent = '正在退出…';
+      fetch('/api/logout', { method: 'POST' })
+        .then(function (res) { return res.json().catch(function () { return {}; }); })
+        .then(function () { window.location.href = '/login'; })
+        .catch(function () {
+          logoutBtn.disabled = false;
+          logoutBtn.textContent = '退出登录';
+          window.alert('退出失败，请检查网络后重试');
+        });
+    });
+  }
+
   updateCounts();
 })();

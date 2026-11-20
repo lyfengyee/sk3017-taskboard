@@ -22,15 +22,17 @@ def create_app(config_class=Config):
         except (TypeError, ValueError):
             return None
 
+    from .api import bp as api_bp
     from .auth import bp as auth_bp
     from .board import bp as board_bp
 
+    app.register_blueprint(api_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(board_bp)
 
     @app.get("/")
     def index():
-        """入口：暂时直接进看板，接上登录态后改成先跳登录页。"""
+        """入口：已登录进看板，未登录由看板路由自己跳登录页。"""
         return redirect(url_for("board.index"))
 
     @app.get("/healthz")
