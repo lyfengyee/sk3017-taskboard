@@ -6,12 +6,33 @@
 
 ---
 
+## BUG-001 ｜ 11-20 ｜ 执行日期分支合并时整个 .git 和工作区文件从磁盘消失
+- **现象**：按流程在 `2026-11-20` 分支提交后 `git switch master`，紧接着 `git merge --no-ff` 报两条错：
+  ```
+  fatal: cddf560... is not a valid object
+  fatal: stash failed
+  ```
+  之后 `git status` 直接报 `fatal: not a git repository`。打开目录看，`.git`、`app/`、`database/`、`README.md`、`docs/DEVELOPMENT_LOG.md` 全部不见了，只剩 `.gitignore`、`.idea`、`.workbuddy`、`requirements.txt` 和几个空目录。
+- **根因**：分两层。一是 `app/`、`database/` 的消失属于 git 切分支的正常语义——它们只在 `2026-11-20` 分支的提交里，切回 `master` 时 git 会把目标分支没有的跟踪文件删掉，我原以为"还没合并就不会动文件"，判断错了。二是 `.git` 整个目录连带被删，这个不该发生：查回收站发现 10:03:19 到 10:03:25 之间有 91 条删除记录，路径覆盖 `.git\objects\...`、`app\static\...`、`database\...`、`README.md`，说明这批删除发生在 git 命令执行期间，并且被重定向进了回收站。git 自己的 `unlink` 不会进回收站，具体是哪个环节（文件系统过滤驱动、安全软件或 IDE 的 Git 集成）做的没能复现确认，但可以确定不是仓库损坏——恢复后 `git fsck` 只有几个 autostash 留下的 dangling 对象。
+- **解决**：
+  1. 别重写，先查回收站。解析 `G:\$Recycle.Bin\<SID>\$I*`：前 8 字节版本、8 字节文件大小、8 字节删除时间、4 字节文件名长度，第 28 字节起是 UTF-16LE 原始路径；对应的 `$R` 就是被删的内容。
+  2. 按路径层级从浅到深把 `$R` 移回原路径（`os.makedirs` + `shutil.move`，已存在的跳过），77 项 `.git` 相关记录还原 69 项。
+  3. 清掉中断留下的死锁：`.git/index.lock`、`AUTO_MERGE.lock`、`HEAD.lock`、`packed-refs.lock`（确认没有 git 进程在跑才删）。
+  4. `git restore .` 恢复 master 内容，再 `git merge --no-ff 2026-11-20`，合并成功，工作区 7 个文件 1486 行全部回来了。
+- **预防**：
+  - **切分支、合并之前先 `git status`，工作区必须干净**。这次受害的直接原因是改动只在分支提交、工作区还挂着东西，导致 git 要删要改的文件特别多。
+  - 大批量 git 操作前把整个目录复制一份（这次备份了 90 个文件，不然真要重写）。
+  - 目录"凭空消失"先看 `$Recycle.Bin`，Windows 上被删的东西十有八九还在里面，比重写快得多。
+  - 遇到 `index.lock` / `AUTO_MERGE.lock` 报"another git process"：先确认没有 git 进程，再删锁文件，别急着删仓库。
+
+---
+
 ## 待记录
 
 <!--
 模板（复制后用，记得改编号和日期）：
 
-## BUG-001 ｜ 11-25 ｜ 拖拽后刷新页面卡片回到原位
+## BUG-002 ｜ 11-25 ｜ 拖拽后刷新页面卡片回到原位
 - **现象**：把卡片从"待办"拖到"进行中"，页面看起来变了，F5 之后又回到"待办"；Network 面板里状态接口返回 200。
 - **根因**：（写出真正的原因，不要写"不知道"）
 - **解决**：
