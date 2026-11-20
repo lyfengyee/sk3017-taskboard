@@ -58,6 +58,11 @@ mysql -u root -p --default-character-set=utf8mb4 kanban < database/seed.sql
 
 建出来的是 `kanban` 库，四张表：`users`、`boards`、`board_members`、`tasks`。
 
+- `users`：`id` 是 4 位用户 ID（1000-9999），也是唯一标识；`username` 允许重名，只建普通索引不建唯一索引。
+- `boards`：协作圈，`invite_code` 唯一，成员靠邀请码加入。
+- `board_members`：`(board_id, user_id)` 复合主键，圈与用户的多对多关系，`role` 区分 owner 和 member。
+- `tasks`：`status` 取 `todo` / `doing` / `done`，`priority` 取 `high` / `medium` / `low`，`sort_order` 控制同列内顺序（拖拽改的就是它）。
+
 ### 2. 前端原型预览（无需 Python 依赖）
 
 ```bash
@@ -65,38 +70,55 @@ python -m http.server 8123 --directory app
 # 浏览器打开 http://127.0.0.1:8123/templates/board/index.html
 ```
 
-页面引用的是 `/static/...` 绝对路径，必须走 http 访问，直接双击 html 会丢样式。
+页面引用的是 `/static/...` 绝对路径，必须走 http 访问，直接双击 html 会丢样式。Flask 跑起来之后直接用 `/login`、`/board` 即可，这节只是没有 Python 环境时的备用预览方式。
 
-### 3. 启动应用（待实现）
+### 3. 启动应用（已可用）
 
 ```bash
-python -m venv venv
-venv\Scripts\activate
+# 首次：建虚拟环境并装依赖
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
 
-set DATABASE_URL=mysql+pymysql://root:你的密码@localhost:3306/kanban?charset=utf8mb4
-set SECRET_KEY=dev-secret
-
+# 每次启动
 python run.py
-# 打开 http://127.0.0.1:5000
+# 浏览器打开 http://127.0.0.1:5000
 ```
+
+入口 `run.py` 调用 `app/__init__.py` 里的应用工厂 `create_app()`。当前路由：
+
+| 路径 | 说明 |
+|---|---|
+| `/` | 入口，暂时直接跳到 `/board`，接上登录后改成先跳登录页 |
+| `/login` | 登录页 |
+| `/register` | 注册页 |
+| `/board` | 看板页 |
+| `/healthz` | 探活，返回 `{"code":0,"msg":"ok"}`，不碰数据库 |
+
+数据库连接默认 `root:123456@127.0.0.1:3306/kanban`，可用环境变量 `DATABASE_URL` 覆盖；`SECRET_KEY` 同理。
 
 ## 测试账号
 
-| 账号 | 密码 | 说明 |
-|---|---|---|
-| `li` | `123456` | 李明，协作圈 owner，任务负责人之一 |
-| `wang` | `123456` | 王芳，协作圈 member，用于验证"只能编辑自己负责的任务" |
+| id | 用户名 | 密码 | 说明 |
+|---|---|---|---|
+| 1001 | 李明 | `kanban01` | 协作圈 owner，任务负责人之一 |
+| 1002 | 李明 | `kanban02` | 与 1001 重名，用来验证重名账号的登录 |
+| 1003 | 王芳 | `wang2026` | 协作圈 member，验证"只能编辑自己负责的任务" |
 
-圈子「团队任务看板」邀请码：`KANBAN26`。
+- 用户 ID 固定 4 位（1000-9999），注册时生成；**用户名允许重名**，界面统一显示成 `用户名#id`，例如 `李明#1001`。
+- 密码规则：8 位，必须同时包含字母和数字。
+- 登录时按用户名查出所有候选账号，再逐个校验密码，命中哪个就是哪个。
+
+圈子"团队任务看板"邀请码：`KANBAN26`。
 
 ## 功能清单
 
 | 模块 | 功能 | 状态 |
 |---|---|---|
 | 数据库 | 四张表 + 测试数据 | 已完成 |
+| 应用入口 | `run.py` + 应用工厂 + 蓝图路由 | 已完成（`python run.py` 可访问） |
 | 界面 | 三栏布局、深色主题、面板显隐开关 | 静态原型完成 |
-| 认证 | 注册 / 登录 / 登出，未登录接口返回 401 | 未开始 |
+| 认证 | 注册 / 登录 / 登出，未登录接口返回 401 | 页面已可访问，接口未接 |
 | 看板 | 三列展示（待办 / 进行中 / 已完成） | 静态原型完成 |
 | 任务 | 新建、编辑、删除（Ajax） | 未开始（原型可临时添加，不落库） |
 | 拖拽 | 卡片跨列拖动，落列即写库，刷新不丢 | 前端可拖，未持久化 |

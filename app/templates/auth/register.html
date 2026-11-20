@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>注册 · 团队任务看板</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+<body data-page="register">
+
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <header class="auth-brand">
+        <span class="brand-logo">K</span>
+        <div class="brand-text">
+          <h1>创建账号</h1>
+          <p>注册后会分配一个 4 位用户 ID</p>
+        </div>
+      </header>
+
+      <form id="auth-form" novalidate>
+        <label class="field">
+          <span class="field-label">用户名</span>
+          <input type="text" id="username" name="username" placeholder="想叫什么都可以，允许重名"
+                 autocomplete="username" maxlength="20">
+          <span class="field-error" id="err-username"></span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">密码</span>
+          <div class="pwd-wrap">
+            <input type="password" id="password" name="password" placeholder="8 位，必须同时含字母和数字"
+                   autocomplete="new-password" maxlength="32">
+            <button type="button" class="pwd-toggle" id="pwd-toggle">显示</button>
+          </div>
+          <div class="pwd-strength" id="pwd-strength">
+            <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+          </div>
+          <span class="field-error" id="err-password"></span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">确认密码</span>
+          <input type="password" id="password2" name="password2" placeholder="再输入一次"
+                 autocomplete="new-password" maxlength="32">
+          <span class="field-error" id="err-password2"></span>
+        </label>
+
+        <button class="btn-submit" type="submit" id="submit-btn">注册</button>
+
+        <p class="form-msg" id="form-msg" role="status"></p>
+      </form>
+
+      <footer class="auth-foot">
+        已经有账号？<a href="{{ url_for('auth.login') }}">去登录</a>
+      </footer>
+
+      <p class="auth-note">用户名允许重名，系统用 4 位 ID 区分；密码 8 位，必须同时包含字母和数字。</p>
+    </section>
+  </main>
+
+  <div class="modal" id="id-modal" hidden>
+    <div class="modal-card">
+      <h2>注册成功</h2>
+      <p class="modal-sub">你的用户 ID 是</p>
+      <p class="modal-id" id="new-id">1004</p>
+      <p class="modal-tip">以后登录仍然是"用户名 + 密码"，ID 用于区分同名账号，界面上会显示成 <span id="new-label">李明#1004</span>。</p>
+      <button class="btn-submit" id="modal-ok">去登录</button>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,306 @@
+/* ===========================================================
+   登录 / 注册 · 深色主题（与看板页同色系）
+   =========================================================== */
+
+:root {
+  --panel: rgba(28, 32, 36, 0.94);
+  --panel-2: #1d2125;
+  --field: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --txt: #e6ebf0;
+  --txt-dim: #98a4ae;
+  --txt-faint: #6d7883;
+  --blue: #579dff;
+  --danger: #f2795f;
+  --ok: #4bce97;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+    "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  color: var(--txt);
+  background:
+    radial-gradient(900px 520px at 88% -8%, rgba(168, 48, 126, 0.5), transparent 62%),
+    radial-gradient(780px 500px at 102% 108%, rgba(126, 40, 140, 0.42), transparent 60%),
+    linear-gradient(115deg, #101216 0%, #171420 42%, #2a1830 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+.auth-wrap {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 26px 26px 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+}
+
+/* 品牌区 */
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.brand-logo {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(150deg, #6ea8ff, #2d6cdf);
+  box-shadow: 0 3px 12px rgba(45, 108, 223, 0.38);
+}
+
+.brand-text h1 {
+  margin: 0 0 3px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.brand-text p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--txt-dim);
+}
+
+/* 表单 */
+.field {
+  display: block;
+  margin-bottom: 15px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  color: var(--txt-dim);
+}
+
+.field input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--txt);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: 0;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.field input::placeholder { color: var(--txt-faint); }
+
+.field input:focus {
+  border-color: rgba(87, 157, 255, 0.7);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 0 0 3px rgba(87, 157, 255, 0.12);
+}
+
+.field.is-invalid input {
+  border-color: rgba(242, 121, 95, 0.75);
+  box-shadow: 0 0 0 3px rgba(242, 121, 95, 0.1);
+}
+
+.field-error {
+  display: none;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #ff9d8a;
+}
+
+.field.is-invalid .field-error { display: block; }
+
+/* 密码框 + 显示切换 */
+.pwd-wrap { position: relative; }
+
+.pwd-wrap input { padding-right: 52px; }
+
+.pwd-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--txt-dim);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.pwd-toggle:hover {
+  color: var(--txt);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 密码强度 */
+.pwd-strength {
+  display: flex;
+  gap: 5px;
+  margin-top: 7px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.pwd-strength.is-on { opacity: 1; }
+
+.pwd-strength .bar {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.18s;
+}
+
+.pwd-strength.lv1 .bar:nth-child(1) { background: var(--danger); }
+.pwd-strength.lv2 .bar:nth-child(-n+2) { background: #e2b340; }
+.pwd-strength.lv3 .bar { background: var(--ok); }
+
+/* 提交按钮 */
+.btn-submit {
+  width: 100%;
+  height: 40px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(150deg, #6ea8ff, #2d6cdf);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 3px 14px rgba(45, 108, 223, 0.35);
+  transition: filter 0.15s, transform 0.1s;
+}
+
+.btn-submit:hover { filter: brightness(1.08); }
+.btn-submit:active { transform: translateY(1px); }
+
+.btn-submit:disabled {
+  cursor: default;
+  filter: grayscale(0.4) brightness(0.8);
+  box-shadow: none;
+}
+
+/* 提示 */
+.form-msg {
+  min-height: 18px;
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--txt-dim);
+}
+
+.form-msg.is-ok { color: var(--ok); }
+.form-msg.is-error { color: #ff9d8a; }
+
+.auth-foot {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--txt-dim);
+}
+
+.auth-foot a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+.auth-foot a:hover { text-decoration: underline; }
+
+.auth-note {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--txt-faint);
+}
+
+/* 注册成功弹窗 */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 9, 11, 0.62);
+  backdrop-filter: blur(3px);
+  z-index: 50;
+}
+
+.modal[hidden] { display: none; }
+
+.modal-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 24px 22px 20px;
+  text-align: center;
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.modal-card h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.modal-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--txt-dim);
+}
+
+.modal-id {
+  margin: 6px 0 14px;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #fff;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.modal-tip {
+  margin: 0 0 18px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--txt-dim);
+}
+
+.modal-tip span {
+  color: var(--blue);
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+@media (max-width: 480px) {
+  .auth-card { padding: 22px 18px 16px; }
+}
