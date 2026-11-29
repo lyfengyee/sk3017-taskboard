@@ -248,3 +248,58 @@ def batch_delete_tasks():
     if skipped:
         msg += f"，{len(skipped)} 个没删掉"
     return ok({"deleted": deleted, "skipped": skipped}, msg)
+
+
+@bp.put("/tasks/reorder")
+@login_required
+def reorder_tasks():
+    """按前端给的列顺序重写 sort_order，顺带处理跨列改状态。
+
+    请求：{"columns": [{"status": "todo", "ids": [3, 1]}, {"status": "doing", "ids": [5]}]}
+    一列里传多少个 id，就按数组顺序排成 10、20、30…
+    """
+    columns = _payload().get("columns")
+    if not isinstance(columns, list) or not columns:
+        return fail("缺少排序数据")
+
+    board_ids = _board_ids()
+    updated, skipped = 0, []
+
+    for col in columns:
+        if not isinstance(col, dict):
+            return fail("排序数据格式不对")
+        status = col.get("status")
+        if status not in VALID_STATUS:
+            return fail("状态只能是 todo / doing / done")
+        ids = col.get("ids")
+        if not isinstance(ids, list):
+            return fail("排序数据格式不对")
+
+        order = 0
+        for raw in ids:
+            try:
+                tid = int(raw)
+            except (TypeError, ValueError):
+                return fail("任务 ID 不合法")
+            order += 10
+
+            task = db.session.get(Task, tid)
+            if task is None:
+                skipped.append({"id": tid, "reason": "任务不存在"})
+                continue
+            if task.board_id not in board_ids:
+                skipped.append({"id": tid, "reason": "无权访问该任务"})
+                continue
+            if task.assignee_id is not None and task.assignee_id != current_user.id:
+                skipped.append({"id": tid, "reason": "只能移动自己负责的任务"})
+                continue
+
+            task.status = status
+            task.sort_order = order
+            updated += 1
+
+    db.session.commit()
+    msg = f"已保存 {updated} 张卡片的位置"
+    if skipped:
+        msg += f"，{len(skipped)} 张没动"
+    return ok({"updated": updated, "skipped": skipped}, msg)

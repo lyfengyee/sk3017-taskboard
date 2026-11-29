@@ -53,6 +53,33 @@
 
 ---
 
+## BUG-002 ｜ 11-29 ｜ 筛选后列头的数字没变
+
+- **现象**：看板上方把负责人筛成"只看我的"，列里卡片确实少了，但列标题旁边的数字还是原来的 5、2、2，看着像筛选没生效。
+- **根因**：`updateCounts()` 里统计的是 `.cards .card` 的全部数量，筛选只是给卡片加了 `.is-filtered`（`display: none`），DOM 里还在，所以计数把隐藏的也算进去了。
+- **解决**：计数改成只数可见的卡片，并让筛选和新增卡片都走同一个函数。
+  ```js
+  const cards = list.querySelectorAll('.cards .card:not(.is-filtered)').length;
+  ```
+- **预防**：凡是用 CSS 隐藏元素做筛选，任何"统计数量"的地方都要带上同一个过滤条件，别默认 DOM 数量就是可见数量。
+
+## BUG-003 ｜ 11-29 ｜ 接口报错时前端只显示"解析失败"
+
+- **现象**：后端有未捕获异常时，`fetch` 拿到的是一整页 HTML 错误页，`res.json()` 直接失败，前端只能提示"服务返回的内容解析不了"，看不到真正原因。
+- **根因**：Flask 默认的 404 / 405 / 500 都返回 HTML 模板，没有区分接口请求和页面请求。
+- **解决**：在应用工厂里统一注册错误处理器，`/api/` 开头的路径一律返 JSON；500 时先 `db.session.rollback()`，避免失败的会话污染后续请求。
+  ```python
+  @app.errorhandler(500)
+  def handle_500(err):
+      db.session.rollback()
+      if request.path.startswith("/api/"):
+          return jsonify({"code": 500, "msg": "服务器内部错误…", "data": None}), 500
+      return err
+  ```
+- **预防**：只要接口和页面共用一套路由，错误出口就要按路径区分格式，别指望前端去猜响应类型。
+
+---
+
 ## 待记录
 
 <!--
