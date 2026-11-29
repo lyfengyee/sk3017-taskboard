@@ -1,8 +1,8 @@
 /* ===========================================================
-   团队任务看板 · 前端交互（静态原型，数据未落库）
+   团队任务看板 · 前端交互
    1. 底部选项控制面板显隐
-   2. 卡片跨列拖拽（仅移动 DOM，刷新即还原）
-   3. 添加卡片 / 收件箱快速记录（前端临时数据）
+   2. 卡片跨列拖拽（M4 再做持久化）
+   3. 任务新建 / 编辑 / 删除（调 /api/tasks）
    =========================================================== */
 
 (function () {
@@ -10,6 +10,10 @@
 
   const workspace = document.getElementById('workspace');
   let dragging = null;
+  let suppressClick = false;
+
+  const PRIORITY_LABEL = { high: '高', medium: '中', low: '低' };
+  const PRIORITY_CLASS = { high: 'chip-hi', medium: 'chip-mid', low: 'chip-low' };
 
   /* ---------------- 底部选项：控制面板显隐 ---------------- */
   const navButtons = Array.from(document.querySelectorAll('.nav-btn'));
@@ -53,7 +57,7 @@
     });
   }
 
-  /* ---------------- 拖拽（事件委托，兼容动态新增卡片） ---------------- */
+  /* ---------------- 拖拽（仅移动 DOM） ---------------- */
   function findDropTarget(y, zone) {
     const items = Array.from(zone.querySelectorAll('.card:not(.dragging)'));
     let closest = null;
@@ -88,6 +92,9 @@
       z.classList.remove('drag-over');
     });
     updateCounts();
+    // 拖完浏览器会补一次 click，短暂屏蔽，避免误开弹窗
+    suppressClick = true;
+    setTimeout(function () { suppressClick = false; }, 150);
   });
 
   document.querySelectorAll('.cards').forEach(function (zone) {
@@ -117,106 +124,286 @@
     });
   });
 
-  /* ---------------- 添加卡片 ---------------- */
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, function (ch) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
-    });
+  /* ---------------- 轻提示 ---------------- */
+  let toastTimer = null;
+
+  function toast(text, type) {
+    let el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.className = 'toast is-on' + (type ? ' is-' + type : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
   }
 
-  function buildCard(title) {
+  /* ---------------- 任务弹窗 ---------------- */
+  const modal = document.getElementById('task-modal');
+  const tfForm = document.getElementById('task-form');
+  const tfTitle = document.getElementById('tf-title');
+  const tfTitleInput = document.getElementById('tf-title-input');
+  const tfDesc = document.getElementById('tf-desc');
+  const tfAssignee = document.getElementById('tf-assignee');
+  const tfPriority = document.getElementById('tf-priority');
+  const tfStatus = document.getElementById('tf-status');
+  const tfDue = document.getElementById('tf-due');
+  const tfMsg = document.getElementById('tf-msg');
+  const tfSave = document.getElementById('tf-save');
+  const tfDelete = document.getElementById('tf-delete');
+  const tfTitleField = tfTitleInput ? tfTitleInput.closest('.field') : null;
+
+  let currentTaskId = null;
+  // 新建任务时默认负责人＝当前登录用户（模板里已经 selected）
+  const defaultAssignee = tfAssignee ? tfAssignee.value : '';
+
+  function setTfMsg(text, type) {
+    if (!tfMsg) return;
+    tfMsg.textContent = text || '';
+    tfMsg.className = 'tf-msg' + (type ? ' is-' + type : '');
+  }
+
+  function openModal(task, presetStatus) {
+    if (!modal) return;
+    currentTaskId = task && task.id ? Number(task.id) : null;
+
+    tfTitle.textContent = task ? '编辑任务' : '新建任务';
+    tfTitleInput.value = task ? task.title : '';
+    tfDesc.value = task && task.description ? task.description : '';
+    tfAssignee.value = task ? (task.assignee ? String(task.assignee.id) : '') : defaultAssignee;
+    tfPriority.value = task ? task.priority : 'medium';
+    tfStatus.value = task ? task.status : (presetStatus || 'todo');
+    tfDue.value = task && task.due_date ? task.due_date : '';
+
+    tfTitleField.classList.remove('is-invalid');
+    tfDelete.hidden = !task;
+    tfDelete.disabled = false;
+    tfSave.disabled = false;
+    tfSave.textContent = '保存';
+    setTfMsg('');
+
+    modal.hidden = false;
+    tfTitleInput.focus();
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    currentTaskId = null;
+  }
+
+  function cardEl(task) {
     const card = document.createElement('article');
-    card.className = 'card';
+    card.className = 'card' + (task.status === 'done' ? ' is-done' : '');
     card.draggable = true;
-    card.innerHTML =
-      '<h4>' + escapeHtml(title) + '</h4>' +
-      '<p>新建的卡片，还没填描述</p>' +
-      '<div class="card-meta">' +
-      '<span class="chip chip-low">低</span>' +
-      '<span class="who" title="负责人：李">李</span>' +
-      '<span class="due">未定</span>' +
-      '</div>';
+    card.dataset.id = task.id;
+
+    const title = document.createElement('h4');
+    title.textContent = task.title;
+    card.appendChild(title);
+
+    if (task.description) {
+      const desc = document.createElement('p');
+      desc.textContent = task.description;
+      card.appendChild(desc);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+
+    const chip = document.createElement('span');
+    chip.className = 'chip ' + (PRIORITY_CLASS[task.priority] || 'chip-low');
+    chip.dataset.priority = task.priority;
+    chip.textContent = PRIORITY_LABEL[task.priority] || task.priority;
+    meta.appendChild(chip);
+
+    if (task.assignee) {
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.title = task.assignee.label;
+      who.dataset.userId = task.assignee.id;
+      who.style.background = task.assignee.color;
+      who.textContent = task.assignee.initial;
+      meta.appendChild(who);
+    }
+
+    const due = document.createElement('span');
+    due.className = 'due';
+    due.dataset.date = task.due_date || '';
+    due.textContent = task.due_date ? task.due_date.slice(5) : '未定';
+    meta.appendChild(due);
+
+    card.appendChild(meta);
     return card;
   }
 
-  function openEditor(trigger) {
-    if (trigger.dataset.editing === '1') return;
-    trigger.dataset.editing = '1';
+  function placeCard(task) {
+    const old = document.querySelector('.card[data-id="' + task.id + '"]');
+    if (old) old.remove();
+    const zone = document.querySelector('.cards[data-status="' + task.status + '"]');
+    if (zone) zone.appendChild(cardEl(task));
+    updateCounts();
+  }
 
-    const box = document.createElement('div');
-    box.className = 'card-editor';
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = '卡片标题，回车保存，Esc 取消';
-    box.appendChild(input);
+  function taskFromCard(card) {
+    const zone = card.closest('.cards');
+    const chip = card.querySelector('.chip');
+    const who = card.querySelector('.who');
+    const due = card.querySelector('.due');
+    const desc = card.querySelector('p');
+    return {
+      id: Number(card.dataset.id),
+      title: card.querySelector('h4').textContent,
+      description: desc ? desc.textContent : '',
+      status: zone ? zone.dataset.status : 'todo',
+      priority: chip && chip.dataset.priority ? chip.dataset.priority : 'medium',
+      assignee: who ? { id: Number(who.dataset.userId) } : null,
+      due_date: due && due.dataset.date ? due.dataset.date : null
+    };
+  }
 
-    const zone = trigger.parentNode.querySelector('.cards');
-    trigger.parentNode.insertBefore(box, trigger);
-    input.focus();
+  function saveTask() {
+    const payload = {
+      title: tfTitleInput.value.trim(),
+      description: tfDesc.value.trim(),
+      status: tfStatus.value,
+      priority: tfPriority.value,
+      assignee_id: tfAssignee.value ? Number(tfAssignee.value) : null,
+      due_date: tfDue.value || null
+    };
 
-    function close() {
-      if (box.parentNode) box.remove();
-      delete trigger.dataset.editing;
+    if (!payload.title) {
+      tfTitleField.classList.add('is-invalid');
+      document.getElementById('tf-err-title').textContent = '标题不能为空';
+      tfTitleInput.focus();
+      return;
     }
+    tfTitleField.classList.remove('is-invalid');
 
-    input.addEventListener('blur', close);
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        close();
-        return;
-      }
-      if (e.key === 'Enter') {
-        const title = input.value.trim();
-        if (!title) return;
-        zone.appendChild(buildCard(title));
+    const isEdit = currentTaskId !== null;
+    tfSave.disabled = true;
+    tfSave.textContent = '保存中…';
+    setTfMsg('正在保存…');
+
+    fetch(isEdit ? '/api/tasks/' + currentTaskId : '/api/tasks', {
+      method: isEdit ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+      })
+      .then(function (res) {
+        tfSave.disabled = false;
+        tfSave.textContent = '保存';
+        if (res.code === 401) {
+          toast('登录已过期，正在跳转…', 'error');
+          setTimeout(function () { window.location.href = '/login'; }, 600);
+          return;
+        }
+        if (res.code !== 0) {
+          setTfMsg(res.msg || '保存失败', 'error');
+          return;
+        }
+        placeCard(res.data);
+        toast(res.msg || '已保存', 'ok');
+        closeModal();
+      })
+      .catch(function () {
+        tfSave.disabled = false;
+        tfSave.textContent = '保存';
+        setTfMsg('网络异常，保存失败，请检查服务是否启动', 'error');
+      });
+  }
+
+  function removeTask() {
+    if (currentTaskId === null) return;
+    if (!window.confirm('确定删除这个任务吗？删除后不可恢复。')) return;
+
+    tfDelete.disabled = true;
+    tfDelete.textContent = '删除中…';
+
+    fetch('/api/tasks/' + currentTaskId, { method: 'DELETE' })
+      .then(function (res) {
+        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+      })
+      .then(function (res) {
+        tfDelete.disabled = false;
+        tfDelete.textContent = '删除';
+        if (res.code === 401) {
+          toast('登录已过期，正在跳转…', 'error');
+          setTimeout(function () { window.location.href = '/login'; }, 600);
+          return;
+        }
+        if (res.code !== 0) {
+          setTfMsg(res.msg || '删除失败', 'error');
+          return;
+        }
+        const card = document.querySelector('.card[data-id="' + currentTaskId + '"]');
+        if (card) card.remove();
         updateCounts();
-        input.value = '';
-      }
+        toast('已删除', 'ok');
+        closeModal();
+      })
+      .catch(function () {
+        tfDelete.disabled = false;
+        tfDelete.textContent = '删除';
+        setTfMsg('网络异常，删除失败', 'error');
+      });
+  }
+
+  if (tfForm) {
+    tfForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      saveTask();
     });
   }
 
-  document.querySelectorAll('.add-card').forEach(function (btn) {
-    btn.addEventListener('click', function () { openEditor(btn); });
+  if (tfDelete) tfDelete.addEventListener('click', removeTask);
+  if (document.getElementById('tf-close')) {
+    document.getElementById('tf-close').addEventListener('click', closeModal);
+  }
+
+  if (modal) {
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modal.hidden) closeModal();
+    });
+  }
+
+  if (tfTitleInput) {
+    tfTitleInput.addEventListener('input', function () {
+      if (tfTitleField.classList.contains('is-invalid')) tfTitleField.classList.remove('is-invalid');
+    });
+  }
+
+  /* ---------------- 卡片点击打开编辑 ---------------- */
+  document.addEventListener('click', function (e) {
+    if (suppressClick) return;
+    const card = e.target.closest ? e.target.closest('.card') : null;
+    if (!card) return;
+    const id = card.dataset.id;
+    if (!id) return;
+    openModal(taskFromCard(card));
   });
 
-  /* ---------------- 收件箱快速记录 ---------------- */
-  const inboxList = document.querySelector('.inbox-list');
-  const inboxInput = document.querySelector('.inline-add input');
-
-  if (inboxInput && inboxList) {
-    inboxInput.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter') return;
-      const text = inboxInput.value.trim();
-      if (!text) return;
-
-      const item = document.createElement('article');
-      item.className = 'mini-card';
-      item.innerHTML =
-        '<h4>' + escapeHtml(text) + '</h4>' +
-        '<p>刚刚记录，待整理进看板</p>' +
-        '<div class="mini-meta">' +
-        '<span class="chip chip-mid">中</span>' +
-        '<span class="mini-time">刚刚</span>' +
-        '</div>';
-
-      inboxList.insertBefore(item, inboxList.firstChild);
-      inboxInput.value = '';
-
-      const badge = document.querySelector('#panel-inbox .count');
-      if (badge) badge.textContent = String(inboxList.querySelectorAll('.mini-card').length);
+  /* ---------------- 新建入口 ---------------- */
+  document.querySelectorAll('.add-card').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const list = btn.closest('.list');
+      openModal(null, list ? list.dataset.status : 'todo');
     });
-  }
+  });
 
-  /* ---------------- 顶部按钮 / 计划区按钮 ---------------- */
   const createBtn = document.getElementById('btn-create');
   if (createBtn) {
     createBtn.addEventListener('click', function () {
       showPanel('panel-board');
-      const addBtn = document.querySelector('#panel-board .add-card');
-      if (addBtn) {
-        addBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        openEditor(addBtn);
-      }
+      openModal(null, 'todo');
     });
   }
 
@@ -235,6 +422,20 @@
       heroCard.style.opacity = '0';
       heroCard.style.transform = 'scale(.98)';
       setTimeout(function () { heroCard.remove(); }, 180);
+    });
+  }
+
+  /* ---------------- 收件箱快速记录 ---------------- */
+  const inboxInput = document.querySelector('.inline-add input');
+  if (inboxInput) {
+    inboxInput.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const text = inboxInput.value.trim();
+      if (!text) return;
+      openModal(null, 'todo');
+      tfTitleInput.value = text;
+      inboxInput.value = '';
     });
   }
 

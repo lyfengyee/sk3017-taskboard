@@ -147,11 +147,11 @@
               <h4>{{ task.title }}</h4>
               {% if task.description %}<p>{{ task.description }}</p>{% endif %}
               <div class="card-meta">
-                <span class="chip {{ task.priority_class }}">{{ task.priority_label }}</span>
+                <span class="chip {{ task.priority_class }}" data-priority="{{ task.priority }}">{{ task.priority_label }}</span>
                 {% if task.assignee %}
-                <span class="who" title="{{ task.assignee.label }}" style="background: {{ task.assignee.avatar_color }}">{{ task.assignee.username[0] }}</span>
+                <span class="who" title="{{ task.assignee.label }}" data-user-id="{{ task.assignee.id }}" style="background: {{ task.assignee.avatar_color }}">{{ task.assignee.username[0] }}</span>
                 {% endif %}
-                <span class="due">{{ task.due_text }}</span>
+                <span class="due" data-date="{{ task.due_date.isoformat() if task.due_date else '' }}">{{ task.due_text }}</span>
               </div>
             </article>
             {% endfor %}
@@ -178,6 +178,69 @@
       <span class="nav-ico">🗂️</span>看板
     </button>
   </nav>
+
+  <!-- 任务编辑弹窗 -->
+  <div class="modal" id="task-modal" hidden>
+    <form class="modal-card task-form" id="task-form" novalidate>
+      <header class="tf-head">
+        <h2 id="tf-title">新建任务</h2>
+        <button type="button" class="tf-close" id="tf-close" aria-label="关闭">×</button>
+      </header>
+
+      <label class="field">
+        <span class="field-label">标题</span>
+        <input type="text" id="tf-title-input" maxlength="120" placeholder="要做什么" autocomplete="off">
+        <span class="field-error" id="tf-err-title"></span>
+      </label>
+
+      <label class="field">
+        <span class="field-label">描述</span>
+        <textarea id="tf-desc" rows="3" maxlength="1000" placeholder="补充说明，可空"></textarea>
+      </label>
+
+      <div class="tf-row">
+        <label class="field">
+          <span class="field-label">负责人</span>
+          <select id="tf-assignee">
+            <option value="">暂不分配</option>
+            {% for m in members %}
+            <option value="{{ m.id }}"{% if m.id == current_user.id %} selected{% endif %}>{{ m.username }}#{{ m.id }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">优先级</span>
+          <select id="tf-priority">
+            <option value="high">高</option>
+            <option value="medium">中</option>
+            <option value="low">低</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="tf-row">
+        <label class="field">
+          <span class="field-label">状态</span>
+          <select id="tf-status">
+            <option value="todo">待办</option>
+            <option value="doing">进行中</option>
+            <option value="done">已完成</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">截止日期</span>
+          <input type="date" id="tf-due">
+        </label>
+      </div>
+
+      <p class="tf-msg" id="tf-msg" role="status"></p>
+
+      <div class="tf-actions">
+        <button type="button" class="btn-danger" id="tf-delete" hidden>删除</button>
+        <button type="submit" class="btn-primary" id="tf-save">保存</button>
+      </div>
+    </form>
+  </div>
 
   <script src="{{ url_for('static', filename='js/board.js') }}"></script>
 </body>

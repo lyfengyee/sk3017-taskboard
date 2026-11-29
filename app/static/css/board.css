@@ -888,3 +888,206 @@ body {
   .workspace { padding: 8px 8px 84px; gap: 8px; }
   .list { min-width: 190px; }
 }
+
+/* -----------------------------------------------------------
+   任务编辑弹窗
+   ----------------------------------------------------------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 9, 11, 0.66);
+  backdrop-filter: blur(3px);
+  z-index: 60;
+}
+
+.modal[hidden] { display: none; }
+
+.modal-card {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  padding: 18px 20px 16px;
+  background: var(--panel-bg-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.6);
+}
+
+.tf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.tf-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.tf-close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--txt-dim);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tf-close:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--txt);
+}
+
+.task-form .field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.task-form .field-label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12px;
+  color: var(--txt-dim);
+}
+
+.task-form input,
+.task-form textarea,
+.task-form select {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--txt);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  outline: 0;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.task-form textarea { resize: vertical; min-height: 62px; }
+
+.task-form input:focus,
+.task-form textarea:focus,
+.task-form select:focus {
+  border-color: rgba(87, 157, 255, 0.7);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.task-form select option {
+  background: #1d2125;
+  color: var(--txt);
+}
+
+.task-form .field.is-invalid input {
+  border-color: rgba(242, 121, 95, 0.75);
+}
+
+.field-error {
+  display: none;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #ff9d8a;
+}
+
+.task-form .field.is-invalid .field-error { display: block; }
+
+.tf-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.tf-msg {
+  min-height: 17px;
+  margin: 2px 0 10px;
+  font-size: 12px;
+  color: var(--txt-dim);
+}
+
+.tf-msg.is-error { color: #ff9d8a; }
+.tf-msg.is-ok { color: #4bce97; }
+
+.tf-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-primary,
+.btn-danger {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 600;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.btn-primary {
+  flex: 1;
+  border: 0;
+  color: #fff;
+  background: linear-gradient(150deg, #6ea8ff, #2d6cdf);
+  box-shadow: 0 3px 12px rgba(45, 108, 223, 0.32);
+}
+
+.btn-primary:hover { filter: brightness(1.08); }
+
+.btn-danger {
+  color: #ffb3a2;
+  background: rgba(242, 121, 95, 0.12);
+  border: 1px solid rgba(242, 121, 95, 0.35);
+}
+
+.btn-danger:hover { background: rgba(242, 121, 95, 0.2); }
+
+.btn-primary:disabled,
+.btn-danger:disabled {
+  cursor: default;
+  filter: grayscale(0.4) brightness(0.85);
+}
+
+.card { cursor: pointer; }
+.card.dragging { cursor: grabbing; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%) translateY(8px);
+  max-width: 420px;
+  padding: 9px 16px;
+  font-size: 12.5px;
+  color: var(--txt);
+  background: rgba(34, 39, 43, 0.97);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 80;
+}
+
+.toast.is-on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.toast.is-error { border-color: rgba(242, 121, 95, 0.55); color: #ffb3a2; }
+.toast.is-ok { border-color: rgba(75, 206, 151, 0.5); color: #96e6bf; }
+
+@media (max-width: 560px) {
+  .tf-row { grid-template-columns: 1fr; gap: 0; }
+}

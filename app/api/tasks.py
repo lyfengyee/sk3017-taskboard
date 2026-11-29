@@ -1,0 +1,211 @@
+"""任务增删改接口。
+
+权限（题目要求：只能编辑自己负责的任务）：
+- 任务必须属于当前用户所在的协作圈
+- 编辑 / 删除：负责人是自己才行；没分配负责人的任务圈内成员都能改
+"""
+from datetime import datetime
+
+from flask import request
+from flask_login import current_user, login_required
+
+from ..extensions import db
+from ..models import BoardMember, Task
+from . import bp, fail, ok
+
+VALID_STATUS = {"todo", "doing", "done"}
+VALID_PRIORITY = {"high", "medium", "low"}
+TITLE_MAX = 120
+DESC_MAX = 1000
+
+
+def _payload():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def _board_ids():
+    """当前用户所在的协作圈 id 集合。"""
+    return {m.board_id for m in BoardMember.query.filter_by(user_id=current_user.id)}
+
+
+def _task_json(task):
+    return {
+        "id": task.id,
+        "board_id": task.board_id,
+        "title": task.title,
+        "description": task.description or "",
+        "status": task.status,
+        "priority": task.priority,
+        "assignee": (
+            {"id": task.assignee.id, "label": task.assignee.label, "color": task.assignee.avatar_color,
+             "initial": task.assignee.username[0]}
+            if task.assignee else None
+        ),
+        "due_date": task.due_date.isoformat() if task.due_date else None,
+        "sort_order": task.sort_order,
+    }
+
+
+def _parse_date(value):
+    """空值返回 None，格式不对抛 ValueError。"""
+    if not value:
+        return None
+    return datetime.strptime(value, "%Y-%m-%d").date()
+
+
+def _check_assignee(value, board_id):
+    """校验负责人：必须是本圈成员。返回 (id, 错误信息)。"""
+    if value in (None, "", 0, "0"):
+        return None, None
+    try:
+        uid = int(value)
+    except (TypeError, ValueError):
+        return None, "负责人参数不合法"
+    exists = BoardMember.query.filter_by(board_id=board_id, user_id=uid).first()
+    if exists is None:
+        return None, "负责人不在这个协作圈里"
+    return uid, None
+
+
+def _validate_common(data):
+    """校验并返回 (title, status, priority, description, 错误)。"""
+    title = (data.get("title") or "").strip()
+    if not title:
+        return None, None, None, None, "标题不能为空"
+    if len(title) > TITLE_MAX:
+        return None, None, None, None, f"标题最多 {TITLE_MAX} 个字符"
+
+    description = (data.get("description") or "").strip()
+    if len(description) > DESC_MAX:
+        return None, None, None, None, f"描述最多 {DESC_MAX} 个字符"
+
+    status = data.get("status") or "todo"
+    if status not in VALID_STATUS:
+        return None, None, None, None, "状态只能是 todo / doing / done"
+
+    priority = data.get("priority") or "medium"
+    if priority not in VALID_PRIORITY:
+        return None, None, None, None, "优先级只能是 high / medium / low"
+
+    return title, status, priority, description, None
+
+
+@bp.post("/tasks")
+@login_required
+def create_task():
+    data = _payload()
+    title, status, priority, description, error = _validate_common(data)
+    if error:
+        return fail(error)
+
+    board_ids = _board_ids()
+    if not board_ids:
+        return fail("你还没有加入任何协作圈")
+    try:
+        board_id = int(data.get("board_id") or min(board_ids))
+    except (TypeError, ValueError):
+        return fail("协作圈参数不合法")
+    if board_id not in board_ids:
+        return fail("无权在该圈子创建任务", status=403)
+
+    # 不传负责人就默认自己，这样新建的任务立刻落在"我能编辑"的范围内；
+    # 显式传 null 表示暂不分配，会进收件箱
+    assignee_id, error = _check_assignee(
+        data.get("assignee_id", current_user.id), board_id
+    )
+    if error:
+        return fail(error)
+
+    try:
+        due_date = _parse_date(data.get("due_date"))
+    except ValueError:
+        return fail("截止日期格式应为 YYYY-MM-DD")
+
+    max_order = (
+        db.session.query(db.func.max(Task.sort_order))
+        .filter_by(board_id=board_id, status=status)
+        .scalar()
+        or 0
+    )
+
+    task = Task(
+        board_id=board_id,
+        title=title,
+        description=description or None,
+        status=status,
+        priority=priority,
+        assignee_id=assignee_id,
+        creator_id=current_user.id,
+        due_date=due_date,
+        sort_order=max_order + 10,
+    )
+    db.session.add(task)
+    db.session.commit()
+    return ok(_task_json(task), "创建成功")
+
+
+@bp.patch("/tasks/<int:task_id>")
+@login_required
+def update_task(task_id):
+    task = db.session.get(Task, task_id)
+    if task is None:
+        return fail("任务不存在", status=404)
+    if task.board_id not in _board_ids():
+        return fail("无权访问该任务", status=403)
+    if task.assignee_id is not None and task.assignee_id != current_user.id:
+        return fail("只能编辑自己负责的任务", status=403)
+
+    data = _payload()
+
+    # 只更新传了的字段，支持拖拽时只传 status
+    if "title" in data or "status" in data or "priority" in data or "description" in data:
+        title, status, priority, description, error = _validate_common({
+            "title": data.get("title", task.title),
+            "status": data.get("status", task.status),
+            "priority": data.get("priority", task.priority),
+            "description": data.get("description", task.description),
+        })
+        if error:
+            return fail(error)
+        task.title = title
+        task.description = description or None
+        task.status = status
+        task.priority = priority
+
+    if "assignee_id" in data:
+        assignee_id, error = _check_assignee(data.get("assignee_id"), task.board_id)
+        if error:
+            return fail(error)
+        task.assignee_id = assignee_id
+
+    if "due_date" in data:
+        try:
+            task.due_date = _parse_date(data.get("due_date"))
+        except ValueError:
+            return fail("截止日期格式应为 YYYY-MM-DD")
+
+    if "sort_order" in data:
+        try:
+            task.sort_order = int(data["sort_order"])
+        except (TypeError, ValueError):
+            return fail("排序值不合法")
+
+    db.session.commit()
+    return ok(_task_json(task), "已保存")
+
+
+@bp.delete("/tasks/<int:task_id>")
+@login_required
+def delete_task(task_id):
+    task = db.session.get(Task, task_id)
+    if task is None:
+        return fail("任务不存在", status=404)
+    if task.board_id not in _board_ids():
+        return fail("无权访问该任务", status=403)
+    if task.assignee_id is not None and task.assignee_id != current_user.id:
+        return fail("只能删除自己负责的任务", status=403)
+
+    db.session.delete(task)
+    db.session.commit()
+    return ok({"id": task_id}, "已删除")
