@@ -11,6 +11,10 @@
   const workspace = document.getElementById('workspace');
   let dragging = null;
   let suppressClick = false;
+  let dragOrigin = null;
+
+  // 当前登录用户，判权限用（模板 body 上的 data-user-id）
+  const currentUserId = Number(document.body.dataset.userId || 0);
 
   const PRIORITY_LABEL = { high: '高', medium: '中', low: '低' };
   const PRIORITY_CLASS = { high: 'chip-hi', medium: 'chip-mid', low: 'chip-low' };
@@ -51,15 +55,69 @@
   /* ---------------- 计数 ---------------- */
   function updateCounts() {
     document.querySelectorAll('.list').forEach(function (list) {
-      const cards = list.querySelectorAll('.cards .card').length;
+      const cards = list.querySelectorAll('.cards .card:not(.is-filtered)').length;
       const badge = list.querySelector('.list-count');
       if (badge) badge.textContent = String(cards);
     });
   }
 
-  /* ---------------- 拖拽（仅移动 DOM） ---------------- */
+  /* ---------------- 筛选（按负责人 / 优先级） ---------------- */
+  const filterAssignee = document.getElementById('filter-assignee');
+  const filterPriority = document.getElementById('filter-priority');
+  const filterHint = document.getElementById('filter-hint');
+
+  function filterIsOn() {
+    return Boolean(
+      (filterAssignee && filterAssignee.value) || (filterPriority && filterPriority.value)
+    );
+  }
+
+  function cardMatches(card) {
+    const who = card.querySelector('.who');
+    const owner = who ? Number(who.dataset.userId) : 0;
+
+    if (filterAssignee && filterAssignee.value) {
+      const want = filterAssignee.value;
+      if (want === 'mine') {
+        if (owner !== currentUserId) return false;
+      } else if (owner !== Number(want)) {
+        return false;
+      }
+    }
+
+    if (filterPriority && filterPriority.value) {
+      const chip = card.querySelector('.chip');
+      const p = chip && chip.dataset.priority ? chip.dataset.priority : '';
+      if (p !== filterPriority.value) return false;
+    }
+    return true;
+  }
+
+  function applyFilters() {
+    if (!filterAssignee && !filterPriority) return;
+
+    const on = filterIsOn();
+    let visible = 0;
+
+    document.querySelectorAll('.cards .card').forEach(function (card) {
+      const show = !on || cardMatches(card);
+      card.classList.toggle('is-filtered', !show);
+      if (show) visible += 1;
+    });
+
+    updateCounts();
+
+    if (filterHint) {
+      filterHint.textContent = on ? '筛选中 · 共 ' + visible + ' 张' : '';
+    }
+  }
+
+  if (filterAssignee) filterAssignee.addEventListener('change', applyFilters);
+  if (filterPriority) filterPriority.addEventListener('change', applyFilters);
+
+  /* ---------------- 拖拽（落位即持久化） ---------------- */
   function findDropTarget(y, zone) {
-    const items = Array.from(zone.querySelectorAll('.card:not(.dragging)'));
+    const items = Array.from(zone.querySelectorAll('.card:not(.dragging):not(.is-filtered)'));
     let closest = null;
     let closestOffset = Number.NEGATIVE_INFINITY;
 
@@ -74,6 +132,66 @@
     return closest;
   }
 
+  function zoneOf(status) {
+    return document.querySelector('.cards[data-status="' + status + '"]');
+  }
+
+  function columnIds(status) {
+    const zone = zoneOf(status);
+    if (!zone) return [];
+    return Array.from(zone.querySelectorAll('.card')).map(function (c) {
+      return Number(c.dataset.id);
+    });
+  }
+
+  function rollbackDrag(card, origin) {
+    if (!card || !origin || !origin.parent) return;
+    if (origin.next && origin.next.parentNode === origin.parent) {
+      origin.parent.insertBefore(card, origin.next);
+    } else {
+      origin.parent.appendChild(card);
+    }
+    card.classList.toggle('is-done', origin.status === 'done');
+    updateCounts();
+    applyFilters();
+  }
+
+  function persistMove(card, newStatus) {
+    const origin = dragOrigin;
+    const oldStatus = origin ? origin.status : newStatus;
+    const columns = [];
+
+    // 跨列时起点列也要重排：少了一张，后面的往前挪
+    if (oldStatus !== newStatus) {
+      columns.push({ status: oldStatus, ids: columnIds(oldStatus) });
+    }
+    columns.push({ status: newStatus, ids: columnIds(newStatus) });
+
+    apiFetch('/api/tasks/reorder', { method: 'PUT', body: { columns: columns } })
+      .then(function (res) {
+        if (!res) return;
+
+        const skipped = (res.data && res.data.skipped) || [];
+        if (res.code !== 0) {
+          toast(res.msg || '位置保存失败', 'error');
+          rollbackDrag(card, origin);
+          return;
+        }
+        if (skipped.length) {
+          // 有的卡片不让动，界面和服务端已经不一致，刷新最稳
+          toast(skipped[0].reason + '，正在刷新', 'error');
+          setTimeout(function () { window.location.reload(); }, 900);
+          return;
+        }
+        card.classList.toggle('is-done', newStatus === 'done');
+        applyFilters();
+      })
+      .catch(function () {
+        toast('网络异常，位置没保存，已还原', 'error');
+        rollbackDrag(card, origin);
+      });
+  }
+
   document.addEventListener('dragstart', function (e) {
     const card = e.target.closest ? e.target.closest('.card') : null;
     if (!card) return;
@@ -84,6 +202,12 @@
       return;
     }
     dragging = card;
+    // 记住落点之前的位置，后端拒绝时按这个回滚
+    dragOrigin = {
+      parent: card.parentNode,
+      next: card.nextElementSibling,
+      status: card.closest('.cards').dataset.status
+    };
     card.classList.add('dragging');
     if (e.dataTransfer) {
       e.dataTransfer.effectAllowed = 'move';
@@ -127,6 +251,7 @@
       const status = zone.dataset.status;
       dragging.classList.toggle('is-done', status === 'done');
       updateCounts();
+      persistMove(dragging, status);
     });
   });
 
@@ -147,6 +272,30 @@
     toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
   }
 
+  /* ---------------- 统一请求封装：401 与异常响应集中处理 ---------------- */
+  function apiFetch(url, options) {
+    const opts = Object.assign({}, options);
+    if (opts.body && typeof opts.body !== 'string') {
+      opts.body = JSON.stringify(opts.body);
+    }
+    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+
+    return fetch(url, opts)
+      .then(function (res) {
+        return res.json().catch(function () {
+          return { code: -1, msg: '服务返回的内容解析不了，看看后端是不是报错了' };
+        });
+      })
+      .then(function (data) {
+        if (data.code === 401) {
+          toast('登录已过期，正在跳转登录页…', 'error');
+          setTimeout(function () { window.location.href = '/login'; }, 700);
+          return null;
+        }
+        return data;
+      });
+  }
+
   /* ---------------- 任务弹窗 ---------------- */
   const modal = document.getElementById('task-modal');
   const tfForm = document.getElementById('task-form');
@@ -158,9 +307,11 @@
   const tfStatus = document.getElementById('tf-status');
   const tfDue = document.getElementById('tf-due');
   const tfMsg = document.getElementById('tf-msg');
+  const tfLock = document.getElementById('tf-lock');
   const tfSave = document.getElementById('tf-save');
   const tfDelete = document.getElementById('tf-delete');
   const tfTitleField = tfTitleInput ? tfTitleInput.closest('.field') : null;
+  const tfInputs = [tfTitleInput, tfDesc, tfAssignee, tfPriority, tfStatus, tfDue];
 
   let currentTaskId = null;
   // 新建任务时默认负责人＝当前登录用户（模板里已经 selected）
@@ -176,7 +327,10 @@
     if (!modal) return;
     currentTaskId = task && task.id ? Number(task.id) : null;
 
-    tfTitle.textContent = task ? '编辑任务' : '新建任务';
+    // 负责人是别人时只读：看得见但改不了，省得点了保存才吃 403
+    const readOnly = !!(task && task.assignee && Number(task.assignee.id) !== currentUserId);
+
+    tfTitle.textContent = readOnly ? '查看任务' : (task ? '编辑任务' : '新建任务');
     tfTitleInput.value = task ? task.title : '';
     tfDesc.value = task && task.description ? task.description : '';
     tfAssignee.value = task ? (task.assignee ? String(task.assignee.id) : '') : defaultAssignee;
@@ -185,14 +339,24 @@
     tfDue.value = task && task.due_date ? task.due_date : '';
 
     tfTitleField.classList.remove('is-invalid');
-    tfDelete.hidden = !task;
+    tfInputs.forEach(function (el) { if (el) el.disabled = readOnly; });
+
+    tfDelete.hidden = !task || readOnly;
     tfDelete.disabled = false;
+    tfSave.hidden = readOnly;
     tfSave.disabled = false;
     tfSave.textContent = '保存';
-    setTfMsg('');
 
+    if (tfLock) {
+      tfLock.hidden = !readOnly;
+      tfLock.textContent = readOnly
+        ? '这个任务由 ' + (task.assignee.label || ('用户#' + task.assignee.id)) + ' 负责，只有他能修改。'
+        : '';
+    }
+
+    setTfMsg('');
     modal.hidden = false;
-    tfTitleInput.focus();
+    if (!readOnly) tfTitleInput.focus();
   }
 
   function closeModal() {
@@ -263,6 +427,7 @@
       if (list) syncBatchBar(list);
     }
     updateCounts();
+    applyFilters();
   }
 
   function taskFromCard(card) {
@@ -277,7 +442,7 @@
       description: desc ? desc.textContent : '',
       status: zone ? zone.dataset.status : 'todo',
       priority: chip && chip.dataset.priority ? chip.dataset.priority : 'medium',
-      assignee: who ? { id: Number(who.dataset.userId) } : null,
+      assignee: who ? { id: Number(who.dataset.userId), label: who.title || '' } : null,
       due_date: due && due.dataset.date ? due.dataset.date : null
     };
   }
@@ -305,22 +470,14 @@
     tfSave.textContent = '保存中…';
     setTfMsg('正在保存…');
 
-    fetch(isEdit ? '/api/tasks/' + currentTaskId : '/api/tasks', {
+    apiFetch(isEdit ? '/api/tasks/' + currentTaskId : '/api/tasks', {
       method: isEdit ? 'PATCH' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: payload
     })
-      .then(function (res) {
-        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
-      })
       .then(function (res) {
         tfSave.disabled = false;
         tfSave.textContent = '保存';
-        if (res.code === 401) {
-          toast('登录已过期，正在跳转…', 'error');
-          setTimeout(function () { window.location.href = '/login'; }, 600);
-          return;
-        }
+        if (!res) return;
         if (res.code !== 0) {
           setTfMsg(res.msg || '保存失败', 'error');
           return;
@@ -343,18 +500,11 @@
     tfDelete.disabled = true;
     tfDelete.textContent = '删除中…';
 
-    fetch('/api/tasks/' + currentTaskId, { method: 'DELETE' })
-      .then(function (res) {
-        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
-      })
+    apiFetch('/api/tasks/' + currentTaskId, { method: 'DELETE' })
       .then(function (res) {
         tfDelete.disabled = false;
         tfDelete.textContent = '删除';
-        if (res.code === 401) {
-          toast('登录已过期，正在跳转…', 'error');
-          setTimeout(function () { window.location.href = '/login'; }, 600);
-          return;
-        }
+        if (!res) return;
         if (res.code !== 0) {
           setTfMsg(res.msg || '删除失败', 'error');
           return;
@@ -525,12 +675,9 @@
   }
 
   function loadBoard() {
-    fetch('/api/board')
+    apiFetch('/api/board')
       .then(function (res) {
-        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
-      })
-      .then(function (res) {
-        if (res.code === 401) { window.location.href = '/login'; return; }
+        if (!res) return;
         if (res.code !== 0) { setBpMsg(res.msg || '加载失败', 'error'); return; }
         renderBoard(res.data);
       })
@@ -539,11 +686,9 @@
 
   function removeMember(m) {
     if (!window.confirm('把 ' + m.label + ' 移出协作圈？他负责的任务会退回未分配。')) return;
-    fetch('/api/board/members/' + m.id, { method: 'DELETE' })
+    apiFetch('/api/board/members/' + m.id, { method: 'DELETE' })
       .then(function (res) {
-        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
-      })
-      .then(function (res) {
+        if (!res) return;
         if (res.code !== 0) { setBpMsg(res.msg || '移除失败', 'error'); return; }
         renderBoard(res.data);
         setBpMsg(res.msg, 'ok');
@@ -587,16 +732,13 @@
       if (!value) { setBpMsg('填一下要加的人，格式 用户名#ID', 'error'); return; }
 
       addBtn.disabled = true;
-      fetch('/api/board/members', {
+      apiFetch('/api/board/members', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: value })
+        body: { user_id: value }
       })
         .then(function (res) {
-          return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
-        })
-        .then(function (res) {
           addBtn.disabled = false;
+          if (!res) return;
           if (res.code !== 0) { setBpMsg(res.msg || '添加失败', 'error'); return; }
           bpAddInput.value = '';
           renderBoard(res.data);
@@ -696,17 +838,13 @@
       const delBtn = bar.querySelector('.batch-del');
       delBtn.disabled = true;
 
-      fetch('/api/tasks/batch', {
+      apiFetch('/api/tasks/batch', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: ids })
+        body: { ids: ids }
       })
         .then(function (res) {
-          return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
-        })
-        .then(function (res) {
           delBtn.disabled = false;
-          if (res.code === 401) { window.location.href = '/login'; return; }
+          if (!res) return;
           if (res.code !== 0) { toast(res.msg || '删除失败', 'error'); return; }
 
           (res.data.deleted || []).forEach(function (id) {
@@ -738,15 +876,12 @@
         return;
       }
 
-      fetch('/api/board/join', {
+      apiFetch('/api/board/join', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invite_code: code })
+        body: { invite_code: code }
       })
         .then(function (res) {
-          return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
-        })
-        .then(function (res) {
+          if (!res) return;
           if (res.code !== 0) {
             msg.textContent = res.msg || '加入失败';
             msg.className = 'join-msg is-error';

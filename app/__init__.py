@@ -1,5 +1,5 @@
 """应用工厂：创建并配置 Flask 实例。"""
-from flask import Flask, redirect, url_for
+from flask import Flask, jsonify, redirect, request, url_for
 
 from .config import Config
 from .extensions import db, login_manager
@@ -39,5 +39,29 @@ def create_app(config_class=Config):
     def healthz():
         """探活：确认应用起来了，不碰数据库。"""
         return {"code": 0, "msg": "ok", "data": {"app": "sk3017-taskboard"}}
+
+    # ---------------- 统一异常出口（M6） ----------------
+    # 接口报错一律返回 JSON，别把 HTML 错误页丢给 fetch，否则前端只会显示"解析失败"
+    def _wants_json():
+        return request.path.startswith("/api/")
+
+    @app.errorhandler(404)
+    def handle_404(err):
+        if _wants_json():
+            return jsonify({"code": 404, "msg": "接口不存在", "data": None}), 404
+        return err
+
+    @app.errorhandler(405)
+    def handle_405(err):
+        if _wants_json():
+            return jsonify({"code": 405, "msg": "请求方法不对", "data": None}), 405
+        return err
+
+    @app.errorhandler(500)
+    def handle_500(err):
+        db.session.rollback()
+        if _wants_json():
+            return jsonify({"code": 500, "msg": "服务器内部错误，看一下控制台日志", "data": None}), 500
+        return err
 
     return app

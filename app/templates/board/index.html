@@ -6,7 +6,7 @@
   <title>团队任务看板</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/board.css') }}">
 </head>
-<body>
+<body data-user-id="{{ current_user.id }}">
 
   <!-- 顶部栏 -->
   <header class="topbar">
@@ -159,6 +159,25 @@
       <p class="join-msg" id="join-msg" role="status"></p>
       {% endif %}
 
+      {% if board %}
+      <div class="board-tools">
+        <select id="filter-assignee" aria-label="按负责人筛选">
+          <option value="">全部负责人</option>
+          <option value="mine">只看我的</option>
+          {% for m in members %}
+          <option value="{{ m.id }}">{{ m.label }}</option>
+          {% endfor %}
+        </select>
+        <select id="filter-priority" aria-label="按优先级筛选">
+          <option value="">全部优先级</option>
+          <option value="high">高</option>
+          <option value="medium">中</option>
+          <option value="low">低</option>
+        </select>
+        <span class="filter-hint" id="filter-hint"></span>
+      </div>
+      {% endif %}
+
       <div class="lists">
         {% for col in columns %}
         <div class="list" data-status="{{ col.status }}">
@@ -266,6 +285,7 @@
         </label>
       </div>
 
+      <p class="tf-lock" id="tf-lock" hidden></p>
       <p class="tf-msg" id="tf-msg" role="status"></p>
 
       <div class="tf-actions">
