@@ -77,6 +77,12 @@
   document.addEventListener('dragstart', function (e) {
     const card = e.target.closest ? e.target.closest('.card') : null;
     if (!card) return;
+    // 批量管理模式下不拖拽，避免和勾选冲突
+    const list = card.closest('.list');
+    if (list && list.classList.contains('is-batch')) {
+      e.preventDefault();
+      return;
+    }
     dragging = card;
     card.classList.add('dragging');
     if (e.dataTransfer) {
@@ -200,6 +206,12 @@
     card.draggable = true;
     card.dataset.id = task.id;
 
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.className = 'card-check';
+    check.setAttribute('aria-label', '选择任务');
+    card.appendChild(check);
+
     const title = document.createElement('h4');
     title.textContent = task.title;
     card.appendChild(title);
@@ -243,7 +255,13 @@
     const old = document.querySelector('.card[data-id="' + task.id + '"]');
     if (old) old.remove();
     const zone = document.querySelector('.cards[data-status="' + task.status + '"]');
-    if (zone) zone.appendChild(cardEl(task));
+    if (zone) {
+      const card = cardEl(task);
+      const list = zone.closest('.list');
+      if (list && list.classList.contains('is-batch')) card.draggable = false;
+      zone.appendChild(card);
+      if (list) syncBatchBar(list);
+    }
     updateCounts();
   }
 
@@ -384,8 +402,13 @@
   /* ---------------- 卡片点击打开编辑 ---------------- */
   document.addEventListener('click', function (e) {
     if (suppressClick) return;
+    // 点复选框只做勾选，不弹编辑窗
+    if (e.target.closest && e.target.closest('.card-check')) return;
     const card = e.target.closest ? e.target.closest('.card') : null;
     if (!card) return;
+    // 批量管理模式下点卡片不弹编辑窗
+    const list = card.closest('.list');
+    if (list && list.classList.contains('is-batch')) return;
     const id = card.dataset.id;
     if (!id) return;
     openModal(taskFromCard(card));
@@ -436,6 +459,307 @@
       openModal(null, 'todo');
       tfTitleInput.value = text;
       inboxInput.value = '';
+    });
+  }
+
+  /* ---------------- 协作圈成员浮层 ---------------- */
+  const boardMenuBtn = document.getElementById('board-menu-btn');
+  const boardPopover = document.getElementById('board-popover');
+  const bpMembers = document.getElementById('bp-members');
+  const bpCount = document.getElementById('bp-count');
+  const bpInvite = document.getElementById('bp-invite');
+  const bpCode = document.getElementById('bp-code');
+  const bpCopy = document.getElementById('bp-copy');
+  const bpAdd = document.getElementById('bp-add');
+  const bpAddInput = document.getElementById('bp-add-input');
+  const bpMsg = document.getElementById('bp-msg');
+
+  function setBpMsg(text, type) {
+    if (!bpMsg) return;
+    bpMsg.textContent = text || '';
+    bpMsg.className = 'bp-msg' + (type ? ' is-' + type : '');
+  }
+
+  function renderBoard(data) {
+    if (!bpMembers) return;
+    bpCount.textContent = data.members.length + ' 人';
+    bpMembers.innerHTML = '';
+
+    data.members.forEach(function (m) {
+      const li = document.createElement('li');
+      li.className = 'bp-member';
+
+      const av = document.createElement('span');
+      av.className = 'bp-avatar';
+      av.style.background = m.color;
+      av.textContent = m.initial;
+      li.appendChild(av);
+
+      const info = document.createElement('div');
+      info.className = 'bp-info';
+      const name = document.createElement('strong');
+      name.textContent = m.label;
+      info.appendChild(name);
+      const role = document.createElement('span');
+      role.className = 'bp-role' + (m.role === 'owner' ? ' is-owner' : '');
+      role.textContent = m.role === 'owner' ? '圈主' : '成员';
+      info.appendChild(role);
+      li.appendChild(info);
+
+      if (data.is_owner && m.role !== 'owner') {
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'bp-remove';
+        rm.textContent = '移除';
+        rm.addEventListener('click', function () { removeMember(m); });
+        li.appendChild(rm);
+      }
+
+      bpMembers.appendChild(li);
+    });
+
+    // 邀请码和添加框只给圈主
+    if (bpInvite) bpInvite.hidden = !data.is_owner;
+    if (bpAdd) bpAdd.hidden = !data.is_owner;
+    if (data.is_owner && bpCode) bpCode.textContent = data.invite_code || '';
+  }
+
+  function loadBoard() {
+    fetch('/api/board')
+      .then(function (res) {
+        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+      })
+      .then(function (res) {
+        if (res.code === 401) { window.location.href = '/login'; return; }
+        if (res.code !== 0) { setBpMsg(res.msg || '加载失败', 'error'); return; }
+        renderBoard(res.data);
+      })
+      .catch(function () { setBpMsg('网络异常，加载失败', 'error'); });
+  }
+
+  function removeMember(m) {
+    if (!window.confirm('把 ' + m.label + ' 移出协作圈？他负责的任务会退回未分配。')) return;
+    fetch('/api/board/members/' + m.id, { method: 'DELETE' })
+      .then(function (res) {
+        return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+      })
+      .then(function (res) {
+        if (res.code !== 0) { setBpMsg(res.msg || '移除失败', 'error'); return; }
+        renderBoard(res.data);
+        setBpMsg(res.msg, 'ok');
+        // 任务负责人被清空了，刷新一次让看板同步
+        setTimeout(function () { window.location.reload(); }, 700);
+      })
+      .catch(function () { setBpMsg('网络异常，移除失败', 'error'); });
+  }
+
+  if (boardMenuBtn && boardPopover) {
+    boardMenuBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const willOpen = boardPopover.hidden;
+      boardPopover.hidden = !willOpen;
+      boardMenuBtn.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) {
+        setBpMsg('');
+        loadBoard();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (boardPopover.hidden) return;
+      if (boardPopover.contains(e.target) || boardMenuBtn.contains(e.target)) return;
+      boardPopover.hidden = true;
+      boardMenuBtn.setAttribute('aria-expanded', 'false');
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || boardPopover.hidden) return;
+      boardPopover.hidden = true;
+      boardMenuBtn.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  if (bpAdd) {
+    const addBtn = bpAdd.querySelector('button');
+    bpAdd.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const value = bpAddInput ? bpAddInput.value.trim() : '';
+      if (!value) { setBpMsg('填一下要加的人，格式 用户名#ID', 'error'); return; }
+
+      addBtn.disabled = true;
+      fetch('/api/board/members', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: value })
+      })
+        .then(function (res) {
+          return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+        })
+        .then(function (res) {
+          addBtn.disabled = false;
+          if (res.code !== 0) { setBpMsg(res.msg || '添加失败', 'error'); return; }
+          bpAddInput.value = '';
+          renderBoard(res.data);
+          setBpMsg(res.msg, 'ok');
+        })
+        .catch(function () {
+          addBtn.disabled = false;
+          setBpMsg('网络异常，添加失败', 'error');
+        });
+    });
+  }
+
+  if (bpCopy) {
+    bpCopy.addEventListener('click', function () {
+      const code = bpCode ? bpCode.textContent : '';
+      if (!code) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code)
+          .then(function () { setBpMsg('邀请码已复制', 'ok'); })
+          .catch(function () { setBpMsg('复制失败，手动选中复制吧', 'error'); });
+      } else {
+        setBpMsg('当前浏览器不支持自动复制：' + code, '');
+      }
+    });
+  }
+
+  /* ---------------- 列批量管理（只做批量删除） ---------------- */
+  function pickedCards(list) {
+    return Array.from(list.querySelectorAll('.card-check:checked')).map(function (cb) {
+      return cb.closest('.card');
+    });
+  }
+
+  function syncBatchBar(list) {
+    const bar = list.querySelector('.batch-bar');
+    if (!bar) return;
+    const picked = pickedCards(list);
+    const total = list.querySelectorAll('.cards .card').length;
+
+    bar.querySelector('.batch-count').textContent = '已选 ' + picked.length + ' 项';
+    bar.querySelector('.batch-del').disabled = picked.length === 0;
+    bar.querySelector('.batch-all').textContent =
+      picked.length > 0 && picked.length === total ? '取消全选' : '全选';
+
+    list.querySelectorAll('.card').forEach(function (card) {
+      const cb = card.querySelector('.card-check');
+      card.classList.toggle('is-picked', !!(cb && cb.checked));
+    });
+  }
+
+  function enterBatch(list, on) {
+    if (!list) return;
+    list.classList.toggle('is-batch', on);
+    const bar = list.querySelector('.batch-bar');
+    if (bar) bar.hidden = !on;
+    if (!on) {
+      list.querySelectorAll('.card-check').forEach(function (cb) { cb.checked = false; });
+    }
+    // 批量模式下关掉拖拽
+    list.querySelectorAll('.card').forEach(function (card) { card.draggable = !on; });
+    syncBatchBar(list);
+  }
+
+  document.querySelectorAll('.list-menu').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const list = btn.closest('.list');
+      if (list) enterBatch(list, !list.classList.contains('is-batch'));
+    });
+  });
+
+  document.querySelectorAll('.list').forEach(function (list) {
+    const bar = list.querySelector('.batch-bar');
+    if (!bar) return;
+
+    list.addEventListener('change', function (e) {
+      if (e.target.classList && e.target.classList.contains('card-check')) syncBatchBar(list);
+    });
+
+    bar.querySelector('.batch-all').addEventListener('click', function () {
+      const boxes = Array.from(list.querySelectorAll('.card-check'));
+      const allOn = boxes.length > 0 && boxes.every(function (cb) { return cb.checked; });
+      boxes.forEach(function (cb) { cb.checked = !allOn; });
+      syncBatchBar(list);
+    });
+
+    bar.querySelector('.batch-cancel').addEventListener('click', function () {
+      enterBatch(list, false);
+    });
+
+    bar.querySelector('.batch-del').addEventListener('click', function () {
+      const cards = pickedCards(list);
+      if (!cards.length) return;
+      if (!window.confirm('删除选中的 ' + cards.length + ' 个任务？删除后不可恢复。')) return;
+
+      const ids = cards.map(function (c) { return Number(c.dataset.id); });
+      const delBtn = bar.querySelector('.batch-del');
+      delBtn.disabled = true;
+
+      fetch('/api/tasks/batch', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: ids })
+      })
+        .then(function (res) {
+          return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+        })
+        .then(function (res) {
+          delBtn.disabled = false;
+          if (res.code === 401) { window.location.href = '/login'; return; }
+          if (res.code !== 0) { toast(res.msg || '删除失败', 'error'); return; }
+
+          (res.data.deleted || []).forEach(function (id) {
+            const card = document.querySelector('.card[data-id="' + id + '"]');
+            if (card) card.remove();
+          });
+          updateCounts();
+          enterBatch(list, false);
+          toast(res.msg || '已删除', 'ok');
+        })
+        .catch(function () {
+          delBtn.disabled = false;
+          toast('网络异常，删除失败', 'error');
+        });
+    });
+  });
+
+  /* ---------------- 邀请码加入协作圈 ---------------- */
+  const joinForm = document.getElementById('join-form');
+  if (joinForm) {
+    joinForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const input = document.getElementById('join-code');
+      const msg = document.getElementById('join-msg');
+      const code = input ? input.value.trim() : '';
+      if (!code) {
+        msg.textContent = '先填邀请码';
+        msg.className = 'join-msg is-error';
+        return;
+      }
+
+      fetch('/api/board/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invite_code: code })
+      })
+        .then(function (res) {
+          return res.json().catch(function () { return { code: -1, msg: '服务返回异常' }; });
+        })
+        .then(function (res) {
+          if (res.code !== 0) {
+            msg.textContent = res.msg || '加入失败';
+            msg.className = 'join-msg is-error';
+            return;
+          }
+          msg.textContent = res.msg;
+          msg.className = 'join-msg is-ok';
+          setTimeout(function () { window.location.reload(); }, 600);
+        })
+        .catch(function () {
+          msg.textContent = '网络异常，加入失败';
+          msg.className = 'join-msg is-error';
+        });
     });
   }
 

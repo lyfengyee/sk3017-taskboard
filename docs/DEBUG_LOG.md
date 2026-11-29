@@ -42,6 +42,15 @@
 
 **以后固定流程**：`git status` 必须 0 行才允许动手，脏了就先 commit 或 restore；这个仓库的 switch/merge 前不省这一步。
 
+### 11-29 第三次复现：工作区干净也会丢文件
+
+之前把"工作区干净就没事"当成了结论，这条被推翻了。
+
+- **现象**：`master` 工作区 `git status --short` 输出 0 行，执行 `git checkout 2026-11-29`，提示 `Switched to a new branch` 之后，`app/` 下 21 个**两个分支都有**的文件变成 ` D` 状态，磁盘上真的没了，只剩 `app/api/__init__.py`、`board.css`、`board.js`、`index.html` 四个。`git fsck` 无缺失对象，也没有锁文件。
+- **结论**：丢文件发生在切换分支更新工作区的那一步，跟工作区脏不脏没有必然关系。这台机器上删除会被重定向进回收站，git 删了却没能按预期重建，涉及的文件一多就容易漏。前两次是"脏工作区 + autostash 失败"，这次是"干净工作区 + 单纯 checkout"，共同点是**都要批量改动工作区文件**。
+- **处理**：不用翻回收站，直接 `git restore .`，从对象库检出，21 个文件几秒回来，`git status` 归零。
+- **新的固定流程**：每次 `switch` / `checkout` / `merge` 之后**立刻**看一眼 `git status --short`。出现意料之外的 `D` 就 `git restore .`，然后才继续下一步。能不切分支就不切。
+
 ---
 
 ## 待记录

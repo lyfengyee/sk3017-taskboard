@@ -121,6 +121,8 @@ python app.py
 | 认证 | 注册 / 登录 / 登出，未登录接口返回 401 | 已完成（含密码规则、重名登录、用户名#id 展示） |
 | 看板 | 三列展示（待办 / 进行中 / 已完成） | 已完成（渲染库内真实任务，按截止日期分组） |
 | 任务 | 新建、编辑、删除（Ajax） | 已完成（弹窗表单，保存不刷新页面） |
+| 批量管理 | 列头 ⋯ 进入批量模式，勾选卡片后批量删除 | 已完成（越权或已不存在的任务跳过并在提示里说明） |
+| 协作圈 | 顶部 ⋯ 查看成员名单；圈主可加人 / 踢人；邀请码加入 | 已完成（踢人后他负责的任务退回未分配） |
 | 拖拽 | 卡片跨列拖动，落列即写库，刷新不丢 | 前端可拖，未持久化 |
 | 筛选 | 按负责人、按优先级（高 / 中 / 低） | 未开始 |
 | 权限 | 登录后只能编辑自己负责的任务，看板全局可见 | 未开始 |
@@ -139,9 +141,14 @@ python app.py
 | POST | `/api/tasks` | 是 | `{title, description?, status?, priority?, assignee_id?, due_date?}` | 任务对象 |
 | PATCH | `/api/tasks/<id>` | 是 | 任意上述字段的子集 | 任务对象 |
 | DELETE | `/api/tasks/<id>` | 是 | 无 | `{id}` |
+| DELETE | `/api/tasks/batch` | 是 | `{ids: [...]}` | `{deleted: [...], skipped: [{id, reason}]}` |
+| GET | `/api/board` | 是 | 无 | `{id, name, is_owner, invite_code, members: [...]}` |
+| POST | `/api/board/members` | 是（圈主） | `{user_id}`，支持 `"王芳#1003"` 或 `"1003"` | 圈信息对象 |
+| DELETE | `/api/board/members/<user_id>` | 是（圈主） | 无 | 圈信息对象 |
+| POST | `/api/board/join` | 是 | `{invite_code}` | 圈信息对象 |
 | GET | `/healthz` | 否 | 无 | `{app}` |
 
-`label` 就是界面用的展示名，格式 `用户名#id`，例如 `李明#1001`。
+`label` 就是界面用的展示名，格式 `用户名#id`，例如 `李明#1001`。邀请码只在圈主请求时返回，普通成员拿到空串。
 
 ## 文档索引
 

@@ -123,14 +123,40 @@
 
     <!-- 看板 -->
     <section class="panel board" id="panel-board" aria-label="看板">
-      <div class="panel-head">
+      <div class="panel-head board-head">
         <h2>{{ board.name if board else '我的看板' }}</h2>
         {% if board %}<span class="board-tag">{{ board.members|length }} 人</span>{% endif %}
-        <button class="icon-btn panel-menu" aria-label="更多">⋯</button>
+        {% if board %}
+        <div class="board-menu-wrap">
+          <button class="icon-btn panel-menu" id="board-menu-btn" aria-label="协作圈成员" title="协作圈成员" aria-haspopup="true" aria-expanded="false">⋯</button>
+          <div class="board-popover" id="board-popover" hidden>
+            <div class="bp-head">
+              <strong>协作圈成员</strong>
+              <span class="bp-count" id="bp-count"></span>
+            </div>
+            <ul class="bp-members" id="bp-members"></ul>
+            <div class="bp-invite" id="bp-invite" hidden>
+              <span class="bp-label">邀请码</span>
+              <code id="bp-code"></code>
+              <button type="button" class="bp-copy" id="bp-copy">复制</button>
+            </div>
+            <form class="bp-add" id="bp-add" hidden>
+              <input type="text" id="bp-add-input" placeholder="用户名#ID，如 王芳#1003" maxlength="40" autocomplete="off">
+              <button type="submit" class="bp-add-btn">添加</button>
+            </form>
+            <p class="bp-msg" id="bp-msg" role="status"></p>
+          </div>
+        </div>
+        {% endif %}
       </div>
 
       {% if not board %}
       <p class="muted" style="padding: 4px 14px;">你还没有加入任何协作圈。</p>
+      <form class="join-form" id="join-form">
+        <input type="text" id="join-code" placeholder="输入邀请码，例如 KANBAN26" maxlength="8" autocomplete="off">
+        <button type="submit">加入</button>
+      </form>
+      <p class="join-msg" id="join-msg" role="status"></p>
       {% endif %}
 
       <div class="lists">
@@ -139,11 +165,12 @@
           <header class="list-head">
             <h3>{{ col.title }}</h3>
             <span class="list-count">{{ col.tasks|length }}</span>
-            <button class="icon-btn list-menu" aria-label="更多">⋯</button>
+            <button class="icon-btn list-menu" data-status="{{ col.status }}" aria-label="批量管理" title="批量管理">⋯</button>
           </header>
           <div class="cards" data-status="{{ col.status }}">
             {% for task in col.tasks %}
             <article class="card{% if task.status == 'done' %} is-done{% endif %}" draggable="true" data-id="{{ task.id }}">
+              <input type="checkbox" class="card-check" aria-label="选择任务">
               <h4>{{ task.title }}</h4>
               {% if task.description %}<p>{{ task.description }}</p>{% endif %}
               <div class="card-meta">
@@ -155,6 +182,12 @@
               </div>
             </article>
             {% endfor %}
+          </div>
+          <div class="batch-bar" hidden>
+            <span class="batch-count">已选 0 项</span>
+            <button type="button" class="batch-all">全选</button>
+            <button type="button" class="batch-del">删除</button>
+            <button type="button" class="batch-cancel">取消</button>
           </div>
           <button class="add-card">＋ 添加卡片</button>
         </div>
