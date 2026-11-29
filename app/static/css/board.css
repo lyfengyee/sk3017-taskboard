@@ -1091,3 +1091,303 @@ body {
 @media (max-width: 560px) {
   .tf-row { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* -----------------------------------------------------------
+   协作圈成员浮层
+   ----------------------------------------------------------- */
+.board-head { position: relative; }
+
+.board-menu-wrap { position: relative; margin-left: auto; }
+
+.board-popover {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  width: 268px;
+  padding: 10px;
+  background: rgba(30, 34, 38, 0.99);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  z-index: 60;
+}
+
+.board-popover[hidden] { display: none; }
+
+.bp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bp-head strong { font-size: 12.5px; font-weight: 600; }
+
+.bp-count { font-size: 11.5px; color: var(--txt-faint); }
+
+.bp-members {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 232px;
+  overflow-y: auto;
+}
+
+.bp-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-radius: 6px;
+}
+
+.bp-member:hover { background: rgba(255, 255, 255, 0.05); }
+
+.bp-avatar {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a1d21;
+  border-radius: 50%;
+}
+
+.bp-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.bp-info strong {
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bp-role {
+  font-size: 11px;
+  color: var(--txt-faint);
+}
+
+.bp-role.is-owner { color: #f0cf86; }
+
+.bp-remove {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  color: var(--txt-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.bp-remove:hover { color: #ffb3a2; border-color: rgba(242, 121, 95, 0.5); }
+
+.bp-invite {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 7px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+}
+
+.bp-label { font-size: 11.5px; color: var(--txt-faint); }
+
+.bp-invite code {
+  flex: 1 1 auto;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
+  letter-spacing: 1px;
+  color: #f0cf86;
+}
+
+.bp-copy {
+  padding: 2px 8px;
+  font-size: 11.5px;
+  color: var(--txt-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.bp-copy:hover { color: var(--txt); border-color: var(--line-strong); }
+
+.bp-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bp-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--txt);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: 0;
+}
+
+.bp-add input::placeholder { color: var(--txt-faint); }
+.bp-add input:focus { border-color: var(--blue); }
+
+.bp-add-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: #0d1117;
+  font-weight: 600;
+  background: var(--blue);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.bp-add-btn:disabled { opacity: 0.6; cursor: default; }
+
+.bp-msg {
+  min-height: 14px;
+  margin: 6px 4px 0;
+  font-size: 11.5px;
+  color: var(--txt-faint);
+}
+
+.bp-msg.is-error { color: #ffb3a2; }
+.bp-msg.is-ok { color: #96e6bf; }
+
+/* -----------------------------------------------------------
+   卡片批量管理
+   ----------------------------------------------------------- */
+.card-check {
+  display: none;
+  position: absolute;
+  left: 9px;
+  top: 11px;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+
+.list.is-batch .card { position: relative; padding-left: 30px; cursor: default; }
+.list.is-batch .card:hover { background: var(--card-bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+.list.is-batch .card-check { display: block; }
+.list.is-batch .card.is-picked {
+  background: rgba(87, 157, 255, 0.12);
+  border-color: rgba(87, 157, 255, 0.45);
+}
+
+.list.is-batch .list-menu {
+  color: var(--blue);
+  background: rgba(87, 157, 255, 0.16);
+}
+
+.batch-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+  padding: 6px 7px;
+  background: rgba(87, 157, 255, 0.12);
+  border: 1px solid rgba(87, 157, 255, 0.3);
+  border-radius: 7px;
+}
+
+.batch-bar[hidden] { display: none; }
+
+.batch-count {
+  flex: 1 1 auto;
+  font-size: 11.5px;
+  color: var(--txt-dim);
+  white-space: nowrap;
+}
+
+.batch-bar button {
+  padding: 3px 8px;
+  font-size: 11.5px;
+  color: var(--txt-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.batch-bar button:hover { color: var(--txt); border-color: var(--line-strong); }
+.batch-bar button:disabled { opacity: 0.45; cursor: default; }
+
+.batch-bar .batch-del {
+  color: #ffb3a2;
+  border-color: rgba(242, 121, 95, 0.45);
+}
+
+.batch-bar .batch-del:hover:not(:disabled) {
+  background: rgba(242, 121, 95, 0.16);
+  border-color: rgba(242, 121, 95, 0.7);
+}
+
+/* -----------------------------------------------------------
+   邀请码加入协作圈
+   ----------------------------------------------------------- */
+.join-form {
+  display: flex;
+  gap: 6px;
+  padding: 4px 14px 2px;
+}
+
+.join-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: var(--txt);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: 0;
+}
+
+.join-form input::placeholder { color: var(--txt-faint); }
+.join-form input:focus { border-color: var(--blue); }
+
+.join-form button {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0d1117;
+  background: var(--blue);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.join-msg {
+  min-height: 14px;
+  margin: 4px 14px 0;
+  font-size: 11.5px;
+  color: var(--txt-faint);
+}
+
+.join-msg.is-error { color: #ffb3a2; }
+.join-msg.is-ok { color: #96e6bf; }

@@ -19,4 +19,4 @@ def fail(msg, code=1, status=200, data=None):
     return jsonify({"code": code, "msg": msg, "data": data}), status
 
 
-from . import auth, tasks  # noqa: E402,F401  放在底部避免循环导入
+from . import auth, board, tasks  # noqa: E402,F401  放在底部避免循环导入

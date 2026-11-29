@@ -17,6 +17,7 @@ VALID_STATUS = {"todo", "doing", "done"}
 VALID_PRIORITY = {"high", "medium", "low"}
 TITLE_MAX = 120
 DESC_MAX = 1000
+BATCH_MAX = 100
 
 
 def _payload():
@@ -209,3 +210,41 @@ def delete_task(task_id):
     db.session.delete(task)
     db.session.commit()
     return ok({"id": task_id}, "已删除")
+
+
+@bp.delete("/tasks/batch")
+@login_required
+def batch_delete_tasks():
+    """批量删除。不存在或没权限的任务不动，返回逐条结果。"""
+    raw_ids = _payload().get("ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        return fail("请先选中要删除的任务")
+    if len(raw_ids) > BATCH_MAX:
+        return fail(f"一次最多删除 {BATCH_MAX} 个任务")
+
+    ids = []
+    for item in raw_ids:
+        try:
+            ids.append(int(item))
+        except (TypeError, ValueError):
+            return fail("任务 ID 不合法")
+
+    board_ids = _board_ids()
+    deleted, skipped = [], []
+    for tid in dict.fromkeys(ids):  # 去重，重复 id 只处理一次
+        task = db.session.get(Task, tid)
+        if task is None:
+            skipped.append({"id": tid, "reason": "任务不存在"})
+        elif task.board_id not in board_ids:
+            skipped.append({"id": tid, "reason": "无权访问该任务"})
+        elif task.assignee_id is not None and task.assignee_id != current_user.id:
+            skipped.append({"id": tid, "reason": "只能删除自己负责的任务"})
+        else:
+            db.session.delete(task)
+            deleted.append(tid)
+
+    db.session.commit()
+    msg = f"已删除 {len(deleted)} 个任务"
+    if skipped:
+        msg += f"，{len(skipped)} 个没删掉"
+    return ok({"deleted": deleted, "skipped": skipped}, msg)
