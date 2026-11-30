@@ -4,7 +4,6 @@ Flask-SQLAlchemy==3.1.1
 Flask-Login==0.6.3
 PyMySQL==1.2.4
 cryptography==50.0.2
-python-dotenv==1.2.4
 
 # 间接依赖（跟随 Flask 安装，列出便于复现）
 # Werkzeug==3.1.9

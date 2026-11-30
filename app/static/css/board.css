@@ -49,7 +49,6 @@ body {
 }
 
 /* 通用滚动条 */
-.scroll-thin::-webkit-scrollbar,
 .panel::-webkit-scrollbar,
 .cards::-webkit-scrollbar,
 .lists::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -942,20 +941,6 @@ body {
 }
 
 /* 新建卡片的输入框 */
-.card-editor { margin-bottom: 6px; }
-
-.card-editor input {
-  width: 100%;
-  min-height: 34px;
-  padding: 8px 10px;
-  font-size: 13px;
-  color: var(--txt);
-  background: var(--card-bg);
-  border: 1px solid rgba(87, 157, 255, 0.6);
-  border-radius: var(--radius-card);
-  outline: 0;
-}
-
 .add-card {
   flex: 0 0 auto;
   margin-top: 6px;
@@ -1925,11 +1910,6 @@ body {
 .track-badge.is-accepted {
   color: #96e6bf;
   background: rgba(75, 206, 151, 0.16);
-}
-
-.track-badge.is-revoked {
-  color: var(--txt-faint);
-  background: rgba(255, 255, 255, 0.08);
 }
 
 .track-meta {

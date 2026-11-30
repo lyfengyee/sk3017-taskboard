@@ -159,6 +159,16 @@
 **产出**：`index.html` 头像菜单重排 + `data-board-owner`、`board.js` 的 `isBoardOwner` 与只读判断、成员浮层事件修复、`app/api/tasks.py` 的 `_owned_board_ids()` / `_can_edit()` 与三条权限提示语，README 的权限与协作圈功能行同步。
 **里程碑**：M10 ✅（多圈管理的收尾，交付前最后一轮交互整备）。
 
+### 2026-11-30（周一·深夜）冗余清理：多余字段、死代码与占位文件
+**今日进展**：
+1. 按需求先完整盘点项目结构再动手：42 个 git 跟踪文件、约 7000 行（Python 约 1600 行，`board.css` + `board.js` 约 3700 行），逐条列出“用不上”的地方，确认哪些必须保留之后才开删。
+2. **数据层**：`users.email`、`boards.description` 两列全项目没有任何读写（注册不收集邮箱，圈子只用名字区分），从 `models.py`、`schema.sql`、`seed.sql` 一起删掉；`card_sends.status` 的 `revoked` 值没有任何接口会写入（“撤回”当时只留了枚举和样式，接口没做），枚举收成 `pending` / `accepted`。
+3. **接口与前端**：`_board_json()` / `_board_brief()` 里和 `id` 完全重复的 `"code"` 键删掉；`board.css` 删掉 `.scroll-thin`、`.card-editor` 两条没人用的规则和 `.track-badge.is-revoked`；另按需求删掉收件箱空状态里“没有待整理的任务”那句文案。
+4. **依赖与占位文件**：`requirements.txt` 去掉从未调用的 `python-dotenv`（`config.py` 直接读 `os.environ`）；删掉 9 个已无必要的 `.gitkeep`（目录里都有真实文件），只留 `screenshots/.gitkeep`。
+5. **线上库同步**：先 `mysqldump` 备份整库（11.7 KB），再 `ALTER TABLE` 删两列、收窄 `card_sends.status` 的枚举，任务 11 条、成员 6 条、两个圈子一条没动。
+**遇到问题**：删列是“代码 + 建库脚本 + 线上库”三处同步的事，只改一处就会出现“本地能跑、换台机器建库报 Unknown column”。所以每一步都先 `grep` 全仓确认没人用，再改三处，最后拿临时库从零建一次验证。中间自己写验证脚本时把 `POST /api/cards` 返回的 `send_id` 当成了 `id`，报 `KeyError`，是断言写错、不是程序问题，改完重跑全绿。
+**产出**：`app/models.py`、`database/schema.sql`、`database/seed.sql`、`app/api/board.py`、`app/static/css/board.css`、`requirements.txt`、README 的 `card_sends` 说明同步更新；临时库 `kanban_verify` 从零建表灌数据 + 全链路冒烟通过，线上库冒烟也通过，测完没有留下测试数据。
+
 <!--
 以后每天照这个格式追加一条：
 ### 2026-MM-DD（周X）标题 —— 🚩 Mx（达成才写这段）

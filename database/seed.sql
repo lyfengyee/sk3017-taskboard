@@ -26,18 +26,18 @@ ALTER TABLE card_sends AUTO_INCREMENT = 1;
 -- 1001 与 1002 都叫"李明"，密码不同，专门用来验证重名场景
 -- 密码哈希由 werkzeug 默认的 pbkdf2:sha256:600000 生成
 -- -----------------------------------------------------------
-INSERT INTO users (id, username, password_hash, email, avatar_color) VALUES
-(1001, '李明', 'pbkdf2:sha256:600000$Rm8dK3xT$6d342c19989a501534be6099633dc044a85030f6e489f7fa40d93b7cc57ffa03', 'liming@example.com',   '#f5c6a5'),
-(1002, '李明', 'pbkdf2:sha256:600000$Wp2nJ7vQ$51d5d2056dd224b7beb69fdeef1fd67ea0c50b08edca1db9c127ffb5141dc9fc', 'liming2@example.com',  '#e5a5c9'),
-(1003, '王芳', 'pbkdf2:sha256:600000$Bq5tH9mL$ecda183c29a8e0ffeb6bab23ae6fe3298c0f5f5d4600d19e1115da5381f66018', 'wangfang@example.com', '#a5c9f5');
+INSERT INTO users (id, username, password_hash, avatar_color) VALUES
+(1001, '李明', 'pbkdf2:sha256:600000$Rm8dK3xT$6d342c19989a501534be6099633dc044a85030f6e489f7fa40d93b7cc57ffa03', '#f5c6a5'),
+(1002, '李明', 'pbkdf2:sha256:600000$Wp2nJ7vQ$51d5d2056dd224b7beb69fdeef1fd67ea0c50b08edca1db9c127ffb5141dc9fc', '#e5a5c9'),
+(1003, '王芳', 'pbkdf2:sha256:600000$Bq5tH9mL$ecda183c29a8e0ffeb6bab23ae6fe3298c0f5f5d4600d19e1115da5381f66018', '#a5c9f5');
 
 -- -----------------------------------------------------------
 -- 协作圈：圈子 ID 是 3 位大写字母，邀请码是 6 位字母数字
 -- 1001 同时在两个圈里，用来演示"我的圈子"切换
 -- -----------------------------------------------------------
-INSERT INTO boards (id, name, description, owner_id, invite_code) VALUES
-('KBN', '团队任务看板', 'SK3017 课程设计，题目四', 1001, 'Kbn26Q'),
-('STD', '课设讨论组', '第二个圈子，验证一人多圈', 1003, 'Stu7pR');
+INSERT INTO boards (id, name, owner_id, invite_code) VALUES
+('KBN', '团队任务看板', 1001, 'Kbn26Q'),
+('STD', '课设讨论组', 1003, 'Stu7pR');
 
 INSERT INTO board_members (board_id, user_id, role) VALUES
 ('KBN', 1001, 'owner'),

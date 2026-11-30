@@ -18,7 +18,6 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
-    email = db.Column(db.String(120))
     avatar_color = db.Column(db.String(7), nullable=False, default="#579dff")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
 
@@ -42,7 +41,6 @@ class Board(db.Model):
 
     id = db.Column(db.String(3), primary_key=True)
     name = db.Column(db.String(100), nullable=False)
-    description = db.Column(db.String(255))
     owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     invite_code = db.Column(db.String(6), nullable=False, unique=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
@@ -133,7 +131,7 @@ class CardSend(db.Model):
     sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     receiver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     status = db.Column(
-        db.Enum("pending", "accepted", "revoked"), nullable=False, default="pending"
+        db.Enum("pending", "accepted"), nullable=False, default="pending"
     )
     note = db.Column(db.String(255))
     sent_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
@@ -143,7 +141,7 @@ class CardSend(db.Model):
     sender = db.relationship("User", foreign_keys=[sender_id])
     receiver = db.relationship("User", foreign_keys=[receiver_id])
 
-    STATUS_LABELS = {"pending": "待签收", "accepted": "已签收", "revoked": "已撤回"}
+    STATUS_LABELS = {"pending": "待签收", "accepted": "已签收"}
 
     @property
     def status_label(self):

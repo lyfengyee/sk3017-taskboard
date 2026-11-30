@@ -188,6 +188,15 @@
 
 ---
 
+## BUG-012 ｜ 11-30 ｜ 预留字段和状态一直没入口，架子越堆越宽
+
+- **现象**：清理项目时发现三处“写了但永远走不到”的东西：`users.email` 和 `boards.description` 两列在整个项目里没有任何一条读写；`card_sends.status` 的 `revoked`（已撤回）有枚举值、有 `status_label` 分支、有 `.track-badge.is-revoked` 样式，但没有任何接口会把它置成这个值。
+- **根因**：这三处都是早期设计时“先留着，以后可能用得上”的产物。后面需求收敛——注册不收集邮箱、圈子只用名字区分、“撤回”功能最后没做——代码和建库脚本却一直没回头清理，于是 schema 比实现宽，看到的人容易误以为这些功能已经存在。
+- **解决**：全仓 `grep email|revoked|description` 确认无引用后，三处一起删：`models.py` 去掉 `User.email`、`Board.description`、`CardSend.status` 的 `revoked` 分支；`schema.sql` 去掉两列、`card_sends.status` 改 `ENUM('pending','accepted')`；`seed.sql` 同步去掉对应的 INSERT 值。线上库先 `mysqldump` 备份，再 `ALTER TABLE users DROP COLUMN email`、`ALTER TABLE boards DROP COLUMN description`、`MODIFY status ENUM('pending','accepted')`，数据行数前后一致。
+- **预防**：需求砍掉某个功能时，顺手把它的“预留字段/枚举值”一起删，别等半年后再回来考古；每次改 schema 都用临时库从零跑一遍 `schema.sql` + `seed.sql`，再 `grep` 一遍被删字段名的残留（`docs` 里的历史叙述可以留）。
+
+---
+
 ## 待记录
 
 <!--

@@ -50,7 +50,6 @@ def _board_json(board):
     members = sorted(board.members, key=lambda m: (m.role != "owner", m.user_id))
     return {
         "id": board.id,
-        "code": board.id,
         "name": board.name,
         "is_owner": is_owner,
         "invite_code": board.invite_code if is_owner else "",
@@ -63,7 +62,6 @@ def _board_brief(board):
     """头像菜单里的圈子列表够用的字段。"""
     return {
         "id": board.id,
-        "code": board.id,
         "name": board.name,
         "is_owner": board.owner_id == current_user.id,
         "member_count": len(board.members),
