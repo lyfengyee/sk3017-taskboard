@@ -64,8 +64,35 @@
       <div class="panel-head">
         <span class="panel-icon">📥</span>
         <h2>收件箱</h2>
-        <span class="count">{{ inbox|length }}</span>
+        <span class="count">{{ (incoming|length) + (inbox|length) }}</span>
         <button class="icon-btn panel-menu" aria-label="更多">⋯</button>
+      </div>
+
+      <!-- 我收到的、待签收的卡片 -->
+      <div class="incoming-block">
+        <h3 class="inbox-sub">待签收 <span class="sub-count">{{ incoming|length }}</span></h3>
+        <div class="incoming-list" id="incoming-list">
+          {% for send in incoming %}
+          <article class="send-card" data-send-id="{{ send.id }}">
+            <header class="send-head">
+              <h4>{{ send.task.title }}</h4>
+              <span class="send-badge">待签收</span>
+            </header>
+            {% if send.task.description %}<p>{{ send.task.description }}</p>{% endif %}
+            {% if send.note %}<p class="send-note">附言：{{ send.note }}</p>{% endif %}
+            <div class="send-meta">
+              <span class="send-from">
+                <span class="send-avatar" style="background: {{ send.sender.avatar_color }}">{{ send.sender.username[0] }}</span>
+                {{ send.sender.label }}
+              </span>
+              <span class="send-time">{{ send.sent_text }}</span>
+            </div>
+            <button type="button" class="btn-accept" data-send-id="{{ send.id }}">签收</button>
+          </article>
+          {% else %}
+          <p class="muted">没有待签收的卡片</p>
+          {% endfor %}
+        </div>
       </div>
 
       <form class="inline-add" onsubmit="return false;">
@@ -130,6 +157,10 @@
         <div class="board-menu-wrap">
           <button class="icon-btn panel-menu" id="board-menu-btn" aria-label="协作圈成员" title="协作圈成员" aria-haspopup="true" aria-expanded="false">⋯</button>
           <div class="board-popover" id="board-popover" hidden>
+            <div class="bp-actions">
+              <button type="button" class="bp-action" id="btn-make-card">制作卡片</button>
+              <button type="button" class="bp-action" id="btn-track-cards">卡片追踪</button>
+            </div>
             <div class="bp-head">
               <strong>协作圈成员</strong>
               <span class="bp-count" id="bp-count"></span>
@@ -293,6 +324,18 @@
         <button type="submit" class="btn-primary" id="tf-save">保存</button>
       </div>
     </form>
+  </div>
+
+  <!-- 卡片追踪弹窗 -->
+  <div class="modal" id="track-modal" hidden>
+    <div class="modal-card track-panel">
+      <header class="tf-head">
+        <h2>卡片追踪</h2>
+        <button type="button" class="tf-close" id="track-close" aria-label="关闭">×</button>
+      </header>
+      <p class="track-hint">你发出去的卡片。对方签收前可以继续修改，签收后就锁定。</p>
+      <div class="track-list" id="track-list"></div>
+    </div>
   </div>
 
   <script src="{{ url_for('static', filename='js/board.js') }}"></script>

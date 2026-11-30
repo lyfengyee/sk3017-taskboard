@@ -125,7 +125,9 @@ python app.py
 | 协作圈 | 顶部 ⋯ 查看成员名单；圈主可加人 / 踢人；邀请码加入 | 已完成（踢人后他负责的任务退回未分配） |
 | 拖拽 | 卡片跨列拖动，落列即写库，刷新不丢 | 已完成（拖动结束整列重排落库，失败自动还原） |
 | 筛选 | 按负责人、按优先级（高 / 中 / 低） | 已完成（看板上方两个下拉，选中即过滤，列计数跟着变） |
+| 搜索 | 顶栏搜索框按关键词找任务 | 已完成（输入弹联想下拉，点条目自动定位并高亮卡片，高亮保持 3 分钟；只做定位，不隐藏其他卡片） |
 | 权限 | 登录后只能编辑自己负责的任务，看板全局可见 | 已完成（别人的卡片能看，弹窗变只读并提示负责人） |
+| 卡片投递 | 制作卡片发给圈成员，对方签收后卡片才进看板；发送人可追踪与修改 | 已完成（右上角 ⋯ 里的“制作卡片”“卡片追踪”，收件箱里点签收） |
 | 异常 | 未登录拦截、网络失败提示、后端校验失败提示 | 已完成（401 统一跳登录，断网/500 都有中文提示，接口异常统一返 JSON） |
 
 ## 接口清单
@@ -143,6 +145,11 @@ python app.py
 | DELETE | `/api/tasks/<id>` | 是 | 无 | `{id}` |
 | DELETE | `/api/tasks/batch` | 是 | `{ids: [...]}` | `{deleted: [...], skipped: [{id, reason}]}` |
 | PUT | `/api/tasks/reorder` | 是 | `{columns: [{status, ids: [...]}]}` | `{updated, skipped}` |
+| POST | `/api/cards` | 是 | `{receiver_id, title, description?, priority?, due_date?, note?}` | 投递对象 |
+| GET | `/api/cards/inbox` | 是 | 无 | 待签收投递列表 |
+| GET | `/api/cards/sent` | 是 | 无 | 我发出的投递列表 |
+| POST | `/api/cards/<send_id>/accept` | 是（接收人） | 无 | 投递对象 |
+| PATCH | `/api/cards/<send_id>` | 是（发送人） | 卡片字段子集，可带 `receiver_id` | 投递对象 |
 | GET | `/api/board` | 是 | 无 | `{id, name, is_owner, invite_code, members: [...]}` |
 | POST | `/api/board/members` | 是（圈主） | `{user_id}`，支持 `"王芳#1003"` 或 `"1003"` | 圈信息对象 |
 | DELETE | `/api/board/members/<user_id>` | 是（圈主） | 无 | 圈信息对象 |

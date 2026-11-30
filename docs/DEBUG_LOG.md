@@ -80,6 +80,35 @@
 
 ---
 
+## BUG-004 ｜ 11-30 ｜ 搜索框输入关键词，页面一点反应都没有
+
+- **现象**：顶栏搜索框里敲"整理"，看板卡片、计划区、收件箱全都没变化，好像搜索功能根本没接上；控制台没有报错，也没有任何请求（本来就走纯前端过滤）。
+- **根因**：搜索是复用原来的 `applyFilters` 实现的，但这个函数第一行有一句 `if (!filterAssignee && !filterPriority) return;`——它当初只为负责人、优先级两个下拉服务，两个下拉都没选值就直接退出。搜索接进来以后，用户只打字不选下拉，函数在第一行就返回了，后面的过滤逻辑一行都没执行。
+- **解决**：删掉那句提前返回，改成分别判断"搜索有没有词"和"筛选有没有值"，两个都不生效时才全部显示。
+  ```js
+  const terms = searchTerms();
+  const searching = terms.length > 0;
+  const filtering = filterIsOn();
+  const show = (!filtering || cardMatches(card)) && hitText(card, terms);
+  ```
+- **预防**：复用旧函数前先看它的守卫条件（early return）。那种"没有参数就直接退出"的写法，是为当初单一场景做的优化，接新功能时十有八九会把新逻辑挡在外面。
+
+---
+
+## BUG-005 ｜ 11-30 ｜ 合并时进程被强杀，.git/objects 整个进了回收站
+
+- **现象**：`git merge --no-ff 2026-11-30` 执行到一半被 SIGTERM 杀掉，紧接着所有 git 命令报 `fatal: not a git repository`。目录里 `.git` 还在，但里面 `objects` 和 `refs` 都空了，`app/` 下也少了一批文件。
+- **根因**：还是 BUG-001 那个老毛病——这台机器上 git 删文件会被重定向进回收站，merge 这种要批量改工作区和对象库的操作，中途被打断就留下半截状态。这次触发点是把 `git branch -f`、`git reset --hard`、`git merge` 串成一条命令执行，总耗时过了工具的超时阈值，被强杀在 merge 阶段。
+- **解决**：
+  1. 先查回收站。`G://$Recycle.Bin//<SID>//$I*` 解析出 18249 条记录，按原路径过滤出本项目的 4754 条（注意路径末尾带 `\x00`，`startswith` 会失配，改用子串判断），按目录深度从浅到深把 `$R` 移回原位，找回 2296 个文件。
+  2. 但对象库只回来 226 个，`git fsck` 报一堆 `broken link`，`git ls-tree` 列到第 12 个文件就断。确认历史已经修不回来。
+  3. 转而用远端重建：源码先整体备份（`ClassDesign_src_backup_1130`），把坏的 `.git` 移到 `_git_broken_1130`，`git init` 后 `git fetch` 拉回远端全部历史，`git update-ref refs/heads/master f958e1d` 让 HEAD 对齐远端，`git reset --mixed HEAD` 同步索引（**不能加 `--hard`，会把工作区冲掉**）。
+  4. 回收站恢复时用旧副本覆盖了 6 个文件（`extensions.py` 少了 `unauthorized_handler`、`tasks.py` 少了 94 行），逐个用 `git checkout HEAD -- <文件>` 换回 11-29 的正确版本；11-30 的改动（模型、路由、模板、脚本、样式、文档）按原方案重新补了一遍。
+  5. 重跑端到端：发送 → 收件箱 → 签收 → 看板出现 → 追踪显示已签收，全部通过，数据 8 条任务 / 0 条投递。
+- **预防**：**git 命令一条一条执行，绝不串联**，尤其 `branch -f` + `reset --hard` + `merge` 这种组合；大批量操作前先把源码目录整个备份一份（这次备份救了命）；从回收站恢复之后一定要用 `git fsck` 和 `git ls-tree` 验证对象库完整，别以为文件回来了就没事。
+
+---
+
 ## 待记录
 
 <!--

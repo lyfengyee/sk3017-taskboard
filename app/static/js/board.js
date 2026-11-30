@@ -59,12 +59,21 @@
       const badge = list.querySelector('.list-count');
       if (badge) badge.textContent = String(cards);
     });
+
+    const inbox = document.getElementById('panel-inbox');
+    if (inbox) {
+      const shown = inbox.querySelectorAll('.mini-card').length;
+      const badge = inbox.querySelector('.count');
+      if (badge) badge.textContent = String(shown);
+    }
   }
 
-  /* ---------------- 筛选（按负责人 / 优先级） ---------------- */
+  /* ---------------- 筛选（按负责人 / 优先级）与关键词搜索 ---------------- */
   const filterAssignee = document.getElementById('filter-assignee');
   const filterPriority = document.getElementById('filter-priority');
   const filterHint = document.getElementById('filter-hint');
+  let searchTerm = '';
+  let searchTimer = null;
 
   function filterIsOn() {
     return Boolean(
@@ -94,13 +103,12 @@
   }
 
   function applyFilters() {
-    if (!filterAssignee && !filterPriority) return;
-
-    const on = filterIsOn();
+    const filtering = filterIsOn();
     let visible = 0;
 
+    // 只维持负责人 / 优先级筛选，搜索不再隐藏任何卡片
     document.querySelectorAll('.cards .card').forEach(function (card) {
-      const show = !on || cardMatches(card);
+      const show = !filtering || cardMatches(card);
       card.classList.toggle('is-filtered', !show);
       if (show) visible += 1;
     });
@@ -108,12 +116,226 @@
     updateCounts();
 
     if (filterHint) {
-      filterHint.textContent = on ? '筛选中 · 共 ' + visible + ' 张' : '';
+      filterHint.textContent = filtering ? '筛选中 · 共 ' + visible + ' 张' : '';
     }
   }
 
   if (filterAssignee) filterAssignee.addEventListener('change', applyFilters);
   if (filterPriority) filterPriority.addEventListener('change', applyFilters);
+
+  /* ---------------- 关键词搜索（只出联想，不隐藏卡片） ---------------- */
+  const searchInput = document.querySelector('.search input');
+
+  function searchTerms() {
+    if (!searchTerm) return [];
+    return searchTerm
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(function (t) { return t.length > 0; });
+  }
+
+  function runSearch(value) {
+    searchTerm = (value || '').trim();
+    // 只更新联想列表，卡片一律不动
+    renderSuggest(searchTerms());
+  }
+
+  /* ---------------- 搜索联想与卡片定位高亮 ---------------- */
+  const STATUS_TEXT = { todo: '待办', doing: '进行中', done: '已完成' };
+
+  const suggestBox = document.createElement('div');
+  suggestBox.className = 'search-suggest';
+  suggestBox.hidden = true;
+  document.body.appendChild(suggestBox);
+
+  let suggestItems = [];
+  let suggestIndex = -1;
+
+  function hideSuggest() {
+    suggestBox.hidden = true;
+    suggestItems = [];
+    suggestIndex = -1;
+  }
+
+  function positionSuggest() {
+    if (!searchInput) return;
+    const rect = searchInput.getBoundingClientRect();
+    const width = Math.max(rect.width, 280);
+    const left = Math.min(rect.left, window.innerWidth - width - 12);
+    suggestBox.style.left = Math.max(12, left) + 'px';
+    suggestBox.style.top = (rect.bottom + 6) + 'px';
+    suggestBox.style.width = width + 'px';
+  }
+
+  // 页面上所有任务卡片，按 id 去重后作为联想的数据源
+  function collectTasks() {
+    const map = new Map();
+    document.querySelectorAll('.card').forEach(function (el) {
+      const id = el.dataset.id;
+      if (!id || map.has(id)) return;
+      const zone = el.closest('.cards');
+      const who = el.querySelector('.who');
+      map.set(id, {
+        id: id,
+        title: ((el.querySelector('h4') || {}).textContent || '').trim(),
+        status: zone ? zone.dataset.status : 'todo',
+        owner: who ? (who.getAttribute('title') || '') : '',
+        el: el
+      });
+    });
+    return Array.from(map.values());
+  }
+
+  function renderSuggest(terms) {
+    if (!terms.length) {
+      hideSuggest();
+      return;
+    }
+
+    suggestItems = collectTasks().filter(function (t) {
+      const text = (t.title + ' ' + t.owner).toLowerCase();
+      return terms.every(function (k) { return text.indexOf(k) !== -1; });
+    }).slice(0, 8);
+
+    if (!suggestItems.length) {
+      hideSuggest();
+      return;
+    }
+
+    suggestBox.innerHTML = '';
+    suggestItems.forEach(function (t, i) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'suggest-item';
+
+      const dot = document.createElement('span');
+      dot.className = 'suggest-dot is-' + (t.status || 'todo');
+      row.appendChild(dot);
+
+      const name = document.createElement('span');
+      name.className = 'suggest-title';
+      name.textContent = t.title;
+      row.appendChild(name);
+
+      const meta = document.createElement('span');
+      meta.className = 'suggest-meta';
+      meta.textContent = STATUS_TEXT[t.status] || '';
+      row.appendChild(meta);
+
+      // 用 mousedown 抢在 input 失焦之前，否则下拉先被关掉就点不着了
+      row.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        goToTask(i);
+      });
+
+      suggestBox.appendChild(row);
+    });
+
+    suggestIndex = -1;
+    positionSuggest();
+    suggestBox.hidden = false;
+  }
+
+  function syncSuggestActive() {
+    Array.from(suggestBox.children).forEach(function (row, i) {
+      row.classList.toggle('is-active', i === suggestIndex);
+    });
+    const active = suggestBox.children[suggestIndex];
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+  }
+
+  // 高亮保持 3 分钟，时间到了自动撤掉
+  const HIT_KEEP_MS = 3 * 60 * 1000;
+
+  function clearHit() {
+    document.querySelectorAll('.is-hit').forEach(function (el) {
+      clearTimeout(el._hitTimer);
+      el.classList.remove('is-hit');
+    });
+  }
+
+  function highlightTask(el) {
+    if (!el) return;
+    // 同时只亮一个，点新的一条就把上一条熄掉
+    clearHit();
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    void el.offsetWidth; // 强制回流，让入场动画能重新播
+    el.classList.add('is-hit');
+    el._hitTimer = setTimeout(function () { el.classList.remove('is-hit'); }, HIT_KEEP_MS);
+  }
+
+  function goToTask(index) {
+    const item = suggestItems[index];
+    if (!item) return;
+
+    hideSuggest();
+    if (searchInput) searchInput.blur();
+
+    // 卡片所在面板被底部开关关掉的话，先打开
+    const panel = item.el.closest('.panel');
+    if (panel && panel.classList.contains('is-hidden')) showPanel(panel.id);
+
+    // 负责人/优先级筛选把卡片藏起来了就先清掉
+    if (item.el.classList.contains('is-filtered')) {
+      if (filterAssignee) filterAssignee.value = '';
+      if (filterPriority) filterPriority.value = '';
+      applyFilters();
+    }
+
+    highlightTask(item.el);
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      // 输入停下来再过滤，免得每敲一个字就全量扫一遍
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { runSearch(searchInput.value); }, 140);
+    });
+
+    // 点原生 × 清空时不会触发 input
+    searchInput.addEventListener('search', function () { runSearch(searchInput.value); });
+
+    searchInput.addEventListener('keydown', function (e) {
+      if (!suggestBox.hidden && suggestItems.length) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          suggestIndex = (suggestIndex + 1) % suggestItems.length;
+          syncSuggestActive();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          suggestIndex = suggestIndex <= 0 ? suggestItems.length - 1 : suggestIndex - 1;
+          syncSuggestActive();
+          return;
+        }
+        if (e.key === 'Enter' && suggestIndex >= 0) {
+          e.preventDefault();
+          goToTask(suggestIndex);
+          return;
+        }
+      }
+
+      if (e.key !== 'Escape') return;
+      if (!suggestBox.hidden) {
+        e.preventDefault();
+        hideSuggest();
+        return;
+      }
+      searchInput.value = '';
+      runSearch('');
+    });
+
+    document.addEventListener('click', function (e) {
+      if (suggestBox.hidden) return;
+      if (suggestBox.contains(e.target) || searchInput.contains(e.target)) return;
+      hideSuggest();
+    });
+
+    window.addEventListener('resize', function () {
+      if (!suggestBox.hidden) positionSuggest();
+    });
+  }
 
   /* ---------------- 拖拽（落位即持久化） ---------------- */
   function findDropTarget(y, zone) {
@@ -314,6 +536,9 @@
   const tfInputs = [tfTitleInput, tfDesc, tfAssignee, tfPriority, tfStatus, tfDue];
 
   let currentTaskId = null;
+  // task = 普通新建/编辑；send = 制作卡片发给别人；send-edit = 改已发出的卡片
+  let modalMode = 'task';
+  let editingSendId = null;
   // 新建任务时默认负责人＝当前登录用户（模板里已经 selected）
   const defaultAssignee = tfAssignee ? tfAssignee.value : '';
 
@@ -323,17 +548,28 @@
     tfMsg.className = 'tf-msg' + (type ? ' is-' + type : '');
   }
 
-  function openModal(task, presetStatus) {
+  function openModal(task, presetStatus, mode, sendId) {
     if (!modal) return;
     currentTaskId = task && task.id ? Number(task.id) : null;
+    modalMode = mode || 'task';
+    editingSendId = sendId || null;
 
-    // 负责人是别人时只读：看得见但改不了，省得点了保存才吃 403
-    const readOnly = !!(task && task.assignee && Number(task.assignee.id) !== currentUserId);
+    const isSend = modalMode === 'send' || modalMode === 'send-edit';
+    // 负责人是别人时只读；发送模式下不算（那是发给别人的卡）
+    const readOnly = modalMode === 'task'
+      && !!(task && task.assignee && Number(task.assignee.id) !== currentUserId);
 
-    tfTitle.textContent = readOnly ? '查看任务' : (task ? '编辑任务' : '新建任务');
+    let titleText = task ? '编辑任务' : '新建任务';
+    if (readOnly) titleText = '查看任务';
+    if (modalMode === 'send') titleText = '制作卡片';
+    if (modalMode === 'send-edit') titleText = '修改已发送的卡片';
+
+    tfTitle.textContent = titleText;
     tfTitleInput.value = task ? task.title : '';
     tfDesc.value = task && task.description ? task.description : '';
-    tfAssignee.value = task ? (task.assignee ? String(task.assignee.id) : '') : defaultAssignee;
+    // 发送模式下不预填自己，必须手动选接收人
+    tfAssignee.value = task ? (task.assignee ? String(task.assignee.id) : '')
+      : (isSend ? '' : defaultAssignee);
     tfPriority.value = task ? task.priority : 'medium';
     tfStatus.value = task ? task.status : (presetStatus || 'todo');
     tfDue.value = task && task.due_date ? task.due_date : '';
@@ -341,11 +577,11 @@
     tfTitleField.classList.remove('is-invalid');
     tfInputs.forEach(function (el) { if (el) el.disabled = readOnly; });
 
-    tfDelete.hidden = !task || readOnly;
+    tfDelete.hidden = isSend || !task || readOnly;
     tfDelete.disabled = false;
     tfSave.hidden = readOnly;
     tfSave.disabled = false;
-    tfSave.textContent = '保存';
+    tfSave.textContent = modalMode === 'send' ? '发送' : '保存';
 
     if (tfLock) {
       tfLock.hidden = !readOnly;
@@ -464,6 +700,51 @@
       return;
     }
     tfTitleField.classList.remove('is-invalid');
+
+    // 制作 / 修改已发送卡片走投递接口，负责人必填
+    if (modalMode === 'send' || modalMode === 'send-edit') {
+      if (!payload.assignee_id) {
+        setTfMsg('必须选择负责人才能发送', 'error');
+        if (tfAssignee) tfAssignee.focus();
+        return;
+      }
+
+      const creating = modalMode === 'send';
+      const sentBody = {
+        title: payload.title,
+        description: payload.description,
+        priority: payload.priority,
+        due_date: payload.due_date,
+        receiver_id: payload.assignee_id
+      };
+
+      tfSave.disabled = true;
+      tfSave.textContent = creating ? '发送中…' : '保存中…';
+      setTfMsg(creating ? '正在发送…' : '正在保存…');
+
+      apiFetch(creating ? '/api/cards' : '/api/cards/' + editingSendId, {
+        method: creating ? 'POST' : 'PATCH',
+        body: sentBody
+      })
+        .then(function (res) {
+          tfSave.disabled = false;
+          tfSave.textContent = creating ? '发送' : '保存';
+          if (!res) return;
+          if (res.code !== 0) {
+            setTfMsg(res.msg || (creating ? '发送失败' : '保存失败'), 'error');
+            return;
+          }
+          toast(res.msg || (creating ? '已发送' : '已更新'), 'ok');
+          closeModal();
+          setTimeout(function () { window.location.reload(); }, 500);
+        })
+        .catch(function () {
+          tfSave.disabled = false;
+          tfSave.textContent = creating ? '发送' : '保存';
+          setTfMsg('网络异常，请检查服务是否启动', 'error');
+        });
+      return;
+    }
 
     const isEdit = currentTaskId !== null;
     tfSave.disabled = true;
@@ -897,6 +1178,162 @@
         });
     });
   }
+
+  /* ---------------- 卡片投递：制作、追踪、签收 ---------------- */
+  const btnMakeCard = document.getElementById('btn-make-card');
+  const btnTrackCards = document.getElementById('btn-track-cards');
+  const trackModal = document.getElementById('track-modal');
+  const trackList = document.getElementById('track-list');
+  const trackClose = document.getElementById('track-close');
+
+  let sentCache = [];
+
+  function closeTrack() {
+    if (trackModal) trackModal.hidden = true;
+  }
+
+  function renderTrack() {
+    if (!trackList) return;
+    trackList.innerHTML = '';
+
+    if (!sentCache.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = '还没有发出去的卡片';
+      trackList.appendChild(p);
+      return;
+    }
+
+    sentCache.forEach(function (item, i) {
+      const row = document.createElement('article');
+      row.className = 'track-row';
+
+      const head = document.createElement('div');
+      head.className = 'track-head';
+
+      const title = document.createElement('strong');
+      title.textContent = item.task ? item.task.title : '（卡片已删除）';
+      head.appendChild(title);
+
+      const badge = document.createElement('span');
+      badge.className = 'track-badge is-' + item.status;
+      badge.textContent = item.status_label;
+      head.appendChild(badge);
+      row.appendChild(head);
+
+      const meta = document.createElement('div');
+      meta.className = 'track-meta';
+      meta.textContent = '发给 ' + (item.receiver ? item.receiver.label : '-')
+        + ' · ' + item.sent_at
+        + (item.accepted_at ? ' · 签收于 ' + item.accepted_at : '');
+      row.appendChild(meta);
+
+      if (item.status === 'pending' && item.task) {
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'track-edit';
+        edit.textContent = '修改';
+        edit.addEventListener('click', function () { editSent(i); });
+        row.appendChild(edit);
+      }
+
+      trackList.appendChild(row);
+    });
+  }
+
+  function openTrack() {
+    if (!trackModal) return;
+    trackModal.hidden = false;
+    trackList.innerHTML = '<p class="muted">加载中…</p>';
+
+    apiFetch('/api/cards/sent')
+      .then(function (res) {
+        if (!res) return;
+        if (res.code !== 0) {
+          trackList.innerHTML = '<p class="muted">' + (res.msg || '加载失败') + '</p>';
+          return;
+        }
+        sentCache = res.data || [];
+        renderTrack();
+      })
+      .catch(function () {
+        trackList.innerHTML = '<p class="muted">网络异常，加载失败</p>';
+      });
+  }
+
+  function editSent(index) {
+    const item = sentCache[index];
+    if (!item || !item.task) return;
+    closeTrack();
+    openModal(
+      {
+        id: item.task.id,
+        title: item.task.title,
+        description: item.task.description,
+        status: item.task.status,
+        priority: item.task.priority,
+        assignee: item.receiver,
+        due_date: item.task.due_date
+      },
+      'todo',
+      'send-edit',
+      item.send_id
+    );
+  }
+
+  if (btnMakeCard) {
+    btnMakeCard.addEventListener('click', function () {
+      if (boardPopover) boardPopover.hidden = true;
+      openModal(null, 'todo', 'send');
+    });
+  }
+
+  if (btnTrackCards) {
+    btnTrackCards.addEventListener('click', function () {
+      if (boardPopover) boardPopover.hidden = true;
+      openTrack();
+    });
+  }
+
+  if (trackClose) trackClose.addEventListener('click', closeTrack);
+
+  if (trackModal) {
+    trackModal.addEventListener('click', function (e) {
+      if (e.target === trackModal) closeTrack();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !trackModal.hidden) closeTrack();
+    });
+  }
+
+  // 收件箱里点签收
+  document.querySelectorAll('.btn-accept').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const sendId = btn.dataset.sendId;
+      if (!sendId) return;
+
+      btn.disabled = true;
+      btn.textContent = '签收中…';
+
+      apiFetch('/api/cards/' + sendId + '/accept', { method: 'POST' })
+        .then(function (res) {
+          if (!res) return;
+          if (res.code !== 0) {
+            toast(res.msg || '签收失败', 'error');
+            btn.disabled = false;
+            btn.textContent = '签收';
+            return;
+          }
+          toast(res.msg || '已签收', 'ok');
+          setTimeout(function () { window.location.reload(); }, 500);
+        })
+        .catch(function () {
+          toast('网络异常，签收失败', 'error');
+          btn.disabled = false;
+          btn.textContent = '签收';
+        });
+    });
+  });
 
   /* ---------------- 用户菜单 ---------------- */
   const userBtn = document.getElementById('user-btn');

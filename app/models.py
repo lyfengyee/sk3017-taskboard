@@ -110,3 +110,45 @@ class Task(db.Model):
         """卡片上的截止日期，没填就显示未定。"""
         return self.due_date.strftime("%m-%d") if self.due_date else "未定"
 
+
+
+class CardSend(db.Model):
+    """卡片投递记录。
+
+    发送人把卡片发给接收人，先落一条 pending：卡片不进看板，只出现在接收人收件箱；
+    接收人点签收后状态变 accepted，卡片才出现在看板列里。
+    """
+
+    __tablename__ = "card_sends"
+
+    id = db.Column(db.Integer, primary_key=True)
+    task_id = db.Column(
+        db.Integer, db.ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False
+    )
+    board_id = db.Column(db.Integer, db.ForeignKey("boards.id"), nullable=False)
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    receiver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    status = db.Column(
+        db.Enum("pending", "accepted", "revoked"), nullable=False, default="pending"
+    )
+    note = db.Column(db.String(255))
+    sent_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    accepted_at = db.Column(db.DateTime)
+
+    task = db.relationship("Task")
+    sender = db.relationship("User", foreign_keys=[sender_id])
+    receiver = db.relationship("User", foreign_keys=[receiver_id])
+
+    STATUS_LABELS = {"pending": "待签收", "accepted": "已签收", "revoked": "已撤回"}
+
+    @property
+    def status_label(self):
+        return self.STATUS_LABELS.get(self.status, self.status)
+
+    @property
+    def sent_text(self):
+        return self.sent_at.strftime("%m-%d %H:%M") if self.sent_at else ""
+
+    @property
+    def accepted_text(self):
+        return self.accepted_at.strftime("%m-%d %H:%M") if self.accepted_at else ""

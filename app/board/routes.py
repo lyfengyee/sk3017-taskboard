@@ -7,7 +7,8 @@ from datetime import date, timedelta
 from flask import render_template
 from flask_login import current_user, login_required
 
-from ..models import Board, BoardMember, Task
+from ..extensions import db
+from ..models import Board, BoardMember, CardSend, Task
 from . import bp
 
 COLUMNS = [("todo", "待办"), ("doing", "进行中"), ("done", "已完成")]
@@ -50,11 +51,21 @@ def index():
     board = _current_board()
     if board is None:
         return render_template(
-            "board/index.html", board=None, columns=[], inbox=[], plans=[], members=[]
+            "board/index.html",
+            board=None,
+            columns=[],
+            inbox=[],
+            incoming=[],
+            plans=[],
+            members=[],
         )
 
+    # 还没签收的卡片不进看板，只在收件箱里等接收人确认
+    pending_task_ids = db.session.query(CardSend.task_id).filter(
+        CardSend.status == "pending"
+    )
     tasks = (
-        Task.query.filter_by(board_id=board.id)
+        Task.query.filter(Task.board_id == board.id, ~Task.id.in_(pending_task_ids))
         .order_by(Task.sort_order, Task.id)
         .all()
     )
@@ -68,12 +79,20 @@ def index():
         for key, title in COLUMNS
     ]
 
+    # 我收到的、还没签收的卡片
+    incoming = (
+        CardSend.query.filter_by(receiver_id=current_user.id, status="pending")
+        .order_by(CardSend.sent_at.desc())
+        .all()
+    )
+
     return render_template(
         "board/index.html",
         board=board,
         columns=columns,
         # 没分配负责人的任务算待整理，放收件箱
         inbox=[t for t in tasks if t.assignee_id is None],
+        incoming=incoming,
         plans=_plan_groups(tasks),
         members=[m.user for m in board.members],
         total=len(tasks),

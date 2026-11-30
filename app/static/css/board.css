@@ -1442,3 +1442,326 @@ body {
 }
 
 .tf-lock[hidden] { display: none; }
+
+/* -----------------------------------------------------------
+   关键词搜索（只出联想，不隐藏卡片）
+   ----------------------------------------------------------- */
+.search:focus-within { border-color: var(--blue); }
+
+/* -----------------------------------------------------------
+   搜索联想下拉 + 定位高亮
+   ----------------------------------------------------------- */
+.search-suggest {
+  position: fixed;
+  z-index: 90;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  background: rgba(30, 34, 38, 0.99);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+
+.search-suggest[hidden] { display: none; }
+
+.suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  color: var(--txt);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.suggest-item:hover,
+.suggest-item.is-active {
+  background: rgba(87, 157, 255, 0.16);
+}
+
+.suggest-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.suggest-dot.is-todo { background: #f081a0; }
+.suggest-dot.is-doing { background: var(--mid); }
+.suggest-dot.is-done { background: var(--low); }
+
+.suggest-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggest-meta {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--txt-faint);
+}
+
+/* 点到联想项后，对应卡片持续高亮 3 分钟（JS 负责计时移除） */
+.card.is-hit,
+.plan-row.is-hit,
+.mini-card.is-hit {
+  background: rgba(87, 157, 255, 0.16);
+  box-shadow: inset 0 0 0 2px rgba(87, 157, 255, 0.8), 0 6px 18px rgba(0, 0, 0, 0.4);
+  animation: hit-in 0.45s ease-out;
+}
+
+/* 鼠标移上去也别让悬停样式把高亮盖掉 */
+.card.is-hit:hover {
+  background: rgba(87, 157, 255, 0.22);
+  box-shadow: inset 0 0 0 2px rgba(87, 157, 255, 0.9), 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes hit-in {
+  0% {
+    background: rgba(87, 157, 255, 0.32);
+    box-shadow: inset 0 0 0 2px rgba(87, 157, 255, 0.95), 0 0 0 6px rgba(87, 157, 255, 0.35);
+  }
+  100% {
+    background: rgba(87, 157, 255, 0.16);
+    box-shadow: inset 0 0 0 2px rgba(87, 157, 255, 0.8), 0 6px 18px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* -----------------------------------------------------------
+   收件箱：待签收卡片
+   ----------------------------------------------------------- */
+.incoming-block {
+  flex: 0 0 auto;
+  padding: 0 12px 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.inbox-sub {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--txt-dim);
+}
+
+.sub-count {
+  padding: 0 5px;
+  margin-left: 4px;
+  font-size: 10.5px;
+  color: var(--txt-faint);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.incoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.send-card {
+  padding: 8px 9px;
+  background: rgba(87, 157, 255, 0.08);
+  border: 1px solid rgba(87, 157, 255, 0.28);
+  border-radius: 7px;
+}
+
+.send-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.send-head h4 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.send-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  color: #9ec5ff;
+  background: rgba(87, 157, 255, 0.18);
+  border-radius: 999px;
+}
+
+.send-card p {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--txt-dim);
+}
+
+.send-card .send-note {
+  font-size: 11px;
+  color: #f0cf86;
+}
+
+.send-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+  font-size: 11px;
+  color: var(--txt-faint);
+}
+
+.send-from {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.send-avatar {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #1a1d21;
+  border-radius: 50%;
+}
+
+.btn-accept {
+  width: 100%;
+  height: 26px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0d1117;
+  background: var(--blue);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn-accept:hover { filter: brightness(1.08); }
+.btn-accept:disabled { opacity: 0.6; cursor: default; }
+
+/* -----------------------------------------------------------
+   三点菜单里的动作项 + 卡片追踪弹窗
+   ----------------------------------------------------------- */
+.bp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bp-action {
+  width: 100%;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--txt);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.bp-action:hover { background: rgba(87, 157, 255, 0.16); }
+
+.track-panel {
+  width: min(560px, 92vw);
+  max-height: 76vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.track-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--txt-faint);
+}
+
+.track-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.track-row {
+  padding: 9px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.track-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.track-head strong {
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.track-badge {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  font-size: 10.5px;
+  border-radius: 999px;
+}
+
+.track-badge.is-pending {
+  color: #f0cf86;
+  background: rgba(226, 179, 64, 0.16);
+}
+
+.track-badge.is-accepted {
+  color: #96e6bf;
+  background: rgba(75, 206, 151, 0.16);
+}
+
+.track-badge.is-revoked {
+  color: var(--txt-faint);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.track-meta {
+  font-size: 11.5px;
+  color: var(--txt-faint);
+}
+
+.track-edit {
+  margin-top: 7px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  color: var(--txt-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.track-edit:hover {
+  color: var(--txt);
+  border-color: var(--line-strong);
+}
