@@ -528,11 +528,17 @@
   const tfPriority = document.getElementById('tf-priority');
   const tfStatus = document.getElementById('tf-status');
   const tfDue = document.getElementById('tf-due');
+  const tfNote = document.getElementById('tf-note');
+  const tfNoteField = document.getElementById('tf-note-field');
+  const tfAssigneeLabel = document.getElementById('tf-assignee-label');
+  const tfAssigneeNone = document.getElementById('tf-assignee-none');
   const tfMsg = document.getElementById('tf-msg');
   const tfLock = document.getElementById('tf-lock');
   const tfSave = document.getElementById('tf-save');
   const tfDelete = document.getElementById('tf-delete');
   const tfTitleField = tfTitleInput ? tfTitleInput.closest('.field') : null;
+  // 发送场景不显示"状态"：签收后统一进待办，选了也不生效
+  const tfStatusField = tfStatus ? tfStatus.closest('.field') : null;
   const tfInputs = [tfTitleInput, tfDesc, tfAssignee, tfPriority, tfStatus, tfDue];
 
   let currentTaskId = null;
@@ -573,6 +579,17 @@
     tfPriority.value = task ? task.priority : 'medium';
     tfStatus.value = task ? task.status : (presetStatus || 'todo');
     tfDue.value = task && task.due_date ? task.due_date : '';
+
+    // 附言只有发送场景才有意义
+    if (tfNoteField) tfNoteField.hidden = !isSend;
+    if (tfNote) tfNote.value = task && task.note ? task.note : '';
+    if (tfStatusField) tfStatusField.hidden = isSend;
+
+    // 发送模式下面向的是"发给谁"，空选项换成提示文案（真正拦截在提交时）
+    if (tfAssigneeLabel) tfAssigneeLabel.textContent = isSend ? '发给' : '负责人';
+    if (tfAssigneeNone) {
+      tfAssigneeNone.textContent = isSend ? '请选择接收人' : '暂不分配';
+    }
 
     tfTitleField.classList.remove('is-invalid');
     tfInputs.forEach(function (el) { if (el) el.disabled = readOnly; });
@@ -715,7 +732,8 @@
         description: payload.description,
         priority: payload.priority,
         due_date: payload.due_date,
-        receiver_id: payload.assignee_id
+        receiver_id: payload.assignee_id,
+        note: tfNote ? tfNote.value.trim() : ''
       };
 
       tfSave.disabled = true;
@@ -979,31 +997,68 @@
       .catch(function () { setBpMsg('网络异常，移除失败', 'error'); });
   }
 
-  if (boardMenuBtn && boardPopover) {
-    boardMenuBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      const willOpen = boardPopover.hidden;
-      boardPopover.hidden = !willOpen;
-      boardMenuBtn.setAttribute('aria-expanded', String(willOpen));
-      if (willOpen) {
-        setBpMsg('');
-        loadBoard();
-      }
-    });
+  /* 看板 ⋯ 和收件箱 ⋯ 共用一个浮层 */
+  const inboxMenuBtn = document.getElementById('inbox-menu-btn');
+  const popoverTriggers = [boardMenuBtn, inboxMenuBtn].filter(Boolean);
+  let popoverAnchor = null;
 
-    document.addEventListener('click', function (e) {
-      if (boardPopover.hidden) return;
-      if (boardPopover.contains(e.target) || boardMenuBtn.contains(e.target)) return;
-      boardPopover.hidden = true;
-      boardMenuBtn.setAttribute('aria-expanded', 'false');
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || boardPopover.hidden) return;
-      boardPopover.hidden = true;
-      boardMenuBtn.setAttribute('aria-expanded', 'false');
-    });
+  // 浮层是 position: fixed，按触发按钮的实时位置摆，别越出窗口
+  function positionPopover(btn) {
+    if (!boardPopover || !btn) return;
+    const rect = btn.getBoundingClientRect();
+    const width = boardPopover.offsetWidth || 268;
+    let left = rect.right - width;
+    if (left < 8) left = 8;
+    if (left + width > window.innerWidth - 8) left = window.innerWidth - width - 8;
+    boardPopover.style.left = left + 'px';
+    boardPopover.style.top = rect.bottom + 6 + 'px';
   }
+
+  function closeBoardPopover() {
+    if (!boardPopover || boardPopover.hidden) return;
+    boardPopover.hidden = true;
+    if (popoverAnchor) popoverAnchor.setAttribute('aria-expanded', 'false');
+    popoverAnchor = null;
+  }
+
+  function togglePopover(btn) {
+    if (!boardPopover || !btn) return;
+    // 同一个按钮再点一次就收起
+    if (!boardPopover.hidden && popoverAnchor === btn) {
+      closeBoardPopover();
+      return;
+    }
+    boardPopover.hidden = false;
+    popoverAnchor = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    setBpMsg('');
+    loadBoard();
+    positionPopover(btn);
+  }
+
+  popoverTriggers.forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      togglePopover(btn);
+    });
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!boardPopover || boardPopover.hidden) return;
+    if (boardPopover.contains(e.target)) return;
+    if (popoverTriggers.some(function (b) { return b.contains(e.target); })) return;
+    closeBoardPopover();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    closeBoardPopover();
+  });
+
+  window.addEventListener('resize', function () {
+    if (!boardPopover || boardPopover.hidden || !popoverAnchor) return;
+    positionPopover(popoverAnchor);
+  });
 
   if (bpAdd) {
     const addBtn = bpAdd.querySelector('button');
@@ -1273,7 +1328,8 @@
         status: item.task.status,
         priority: item.task.priority,
         assignee: item.receiver,
-        due_date: item.task.due_date
+        due_date: item.task.due_date,
+        note: item.note
       },
       'todo',
       'send-edit',
@@ -1283,14 +1339,14 @@
 
   if (btnMakeCard) {
     btnMakeCard.addEventListener('click', function () {
-      if (boardPopover) boardPopover.hidden = true;
+      closeBoardPopover();
       openModal(null, 'todo', 'send');
     });
   }
 
   if (btnTrackCards) {
     btnTrackCards.addEventListener('click', function () {
-      if (boardPopover) boardPopover.hidden = true;
+      closeBoardPopover();
       openTrack();
     });
   }

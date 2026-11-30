@@ -65,7 +65,7 @@
         <span class="panel-icon">📥</span>
         <h2>收件箱</h2>
         <span class="count">{{ (incoming|length) + (inbox|length) }}</span>
-        <button class="icon-btn panel-menu" aria-label="更多">⋯</button>
+        <button class="icon-btn panel-menu" id="inbox-menu-btn" aria-label="更多" title="更多" aria-haspopup="true" aria-expanded="false">⋯</button>
       </div>
 
       <!-- 我收到的、待签收的卡片 -->
@@ -156,27 +156,6 @@
         {% if board %}
         <div class="board-menu-wrap">
           <button class="icon-btn panel-menu" id="board-menu-btn" aria-label="协作圈成员" title="协作圈成员" aria-haspopup="true" aria-expanded="false">⋯</button>
-          <div class="board-popover" id="board-popover" hidden>
-            <div class="bp-actions">
-              <button type="button" class="bp-action" id="btn-make-card">制作卡片</button>
-              <button type="button" class="bp-action" id="btn-track-cards">卡片追踪</button>
-            </div>
-            <div class="bp-head">
-              <strong>协作圈成员</strong>
-              <span class="bp-count" id="bp-count"></span>
-            </div>
-            <ul class="bp-members" id="bp-members"></ul>
-            <div class="bp-invite" id="bp-invite" hidden>
-              <span class="bp-label">邀请码</span>
-              <code id="bp-code"></code>
-              <button type="button" class="bp-copy" id="bp-copy">复制</button>
-            </div>
-            <form class="bp-add" id="bp-add" hidden>
-              <input type="text" id="bp-add-input" placeholder="用户名#ID，如 王芳#1003" maxlength="40" autocomplete="off">
-              <button type="submit" class="bp-add-btn">添加</button>
-            </form>
-            <p class="bp-msg" id="bp-msg" role="status"></p>
-          </div>
         </div>
         {% endif %}
       </div>
@@ -283,9 +262,9 @@
 
       <div class="tf-row">
         <label class="field">
-          <span class="field-label">负责人</span>
+          <span class="field-label" id="tf-assignee-label">负责人</span>
           <select id="tf-assignee">
-            <option value="">暂不分配</option>
+            <option value="" id="tf-assignee-none">暂不分配</option>
             {% for m in members %}
             <option value="{{ m.id }}"{% if m.id == current_user.id %} selected{% endif %}>{{ m.username }}#{{ m.id }}</option>
             {% endfor %}
@@ -316,6 +295,12 @@
         </label>
       </div>
 
+      <!-- 只有发送 / 修改已发送卡片时才出现 -->
+      <label class="field" id="tf-note-field" hidden>
+        <span class="field-label">附言</span>
+        <input type="text" id="tf-note" maxlength="255" placeholder="给接收人留一句话，可空" autocomplete="off">
+      </label>
+
       <p class="tf-lock" id="tf-lock" hidden></p>
       <p class="tf-msg" id="tf-msg" role="status"></p>
 
@@ -336,6 +321,31 @@
       <p class="track-hint">你发出去的卡片。对方签收前可以继续修改，签收后就锁定。</p>
       <div class="track-list" id="track-list"></div>
     </div>
+  </div>
+
+  <!-- 更多菜单（看板 ⋯ 与收件箱 ⋯ 共用）
+       放在 body 层：面板上有 backdrop-filter + overflow:hidden，
+       会改变 fixed 的定位基准并把浮层裁掉 -->
+  <div class="board-popover" id="board-popover" hidden>
+    <div class="bp-actions">
+      <button type="button" class="bp-action" id="btn-make-card">制作卡片</button>
+      <button type="button" class="bp-action" id="btn-track-cards">卡片追踪</button>
+    </div>
+    <div class="bp-head">
+      <strong>协作圈成员</strong>
+      <span class="bp-count" id="bp-count"></span>
+    </div>
+    <ul class="bp-members" id="bp-members"></ul>
+    <div class="bp-invite" id="bp-invite" hidden>
+      <span class="bp-label">邀请码</span>
+      <code id="bp-code"></code>
+      <button type="button" class="bp-copy" id="bp-copy">复制</button>
+    </div>
+    <form class="bp-add" id="bp-add" hidden>
+      <input type="text" id="bp-add-input" placeholder="用户名#ID，如 王芳#1003" maxlength="40" autocomplete="off">
+      <button type="submit" class="bp-add-btn">添加</button>
+    </form>
+    <p class="bp-msg" id="bp-msg" role="status"></p>
   </div>
 
   <script src="{{ url_for('static', filename='js/board.js') }}"></script>

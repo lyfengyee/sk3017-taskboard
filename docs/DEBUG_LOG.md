@@ -124,6 +124,19 @@
 
 ---
 
+## BUG-007 ｜ 11-30 ｜ 收件箱三点没反应，连带三个前端坑
+
+- **现象**：点收件箱右上角的 `⋯` 完全没反应，"制作卡片""卡片追踪"只能从看板的 `⋯` 进去。另外制作卡片弹窗里没有附言输入框，收件箱却一直渲染"附言：…"。
+- **根因（三个）**：
+  1. 模板里收件箱那个按钮写的是 `<button class="icon-btn panel-menu">`，没有 id，JS 里也没有任何选择器能选到它，纯装饰。
+  2. 把菜单浮层挪出面板、改成 `position: fixed` 时，`closePopover` 这个函数名和右上角用户菜单的关闭函数**重名**。JS 函数声明后者覆盖前者，点"制作卡片"时执行的是关用户菜单，浮层留在原地。
+  3. `.task-form .field` 显式声明了 `display: block`，类选择器优先级高于 `hidden` 属性的 UA 样式 `display: none`，所以给字段加 `hidden` 藏不住（同样的坑之前在 `.tf-lock` 上踩过一次）。
+- **另一个隐藏约束**：`.panel` 上有 `backdrop-filter: blur(10px)` 和 `overflow: hidden`。`backdrop-filter` 会为 `fixed` 子元素创建新的包含块，浮层会退化成相对面板定位并被裁掉，所以必须把浮层 DOM 挪到 body 层，光改 CSS 不够。
+- **解决**：收件箱按钮补 `id="inbox-menu-btn"`；开关逻辑抽成 `togglePopover` / `closeBoardPopover`，两个按钮共用一份触发器数组；浮层整块搬到 `<script>` 之前（body 层），`position: fixed` 由 JS 按 `getBoundingClientRect()` 定位；补 `.task-form .field[hidden] { display: none; }`；发送模式下隐藏状态字段、显示附言字段。
+- **预防**：新增全局函数前先 `grep function <名字>` 确认没有同名；给标签加 `hidden` 时先看它有没有显式 `display`，有就补一条 `[hidden]` 规则；把 `position: fixed` 的元素放进带 `transform` / `filter` / `backdrop-filter` 的容器前，先确认它是不是要相对视口定位。
+
+---
+
 ## 待记录
 
 <!--
