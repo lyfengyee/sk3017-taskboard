@@ -364,14 +364,10 @@
     </div>
   </div>
 
-  <!-- 看板 ⋯ 的菜单：制作卡片 / 卡片追踪 / 协作圈成员
+  <!-- 看板 ⋯ 的菜单：只管协作圈成员
        放在 body 层：面板上有 backdrop-filter + overflow:hidden，
        会改变 fixed 的定位基准并把浮层裁掉 -->
   <div class="board-popover" id="board-popover" hidden>
-    <div class="bp-actions">
-      <button type="button" class="bp-action" id="btn-make-card">制作卡片</button>
-      <button type="button" class="bp-action" id="btn-track-cards">卡片追踪</button>
-    </div>
     <div class="bp-head">
       <strong>协作圈成员</strong>
       <span class="bp-count" id="bp-count"></span>
@@ -389,13 +385,15 @@
     <p class="bp-msg" id="bp-msg" role="status"></p>
   </div>
 
-  <!-- 收件箱 ⋯ 的菜单：只管收进来的卡片 -->
+  <!-- 收件箱 ⋯ 的菜单：发卡片、追踪、签收都在这边 -->
   <div class="board-popover" id="inbox-popover" hidden>
     <div class="bp-head">
       <strong>收件箱</strong>
       <span class="bp-count" id="ip-count">{{ incoming|length }} 张待签收</span>
     </div>
     <div class="bp-actions">
+      <button type="button" class="bp-action" id="btn-make-card">制作卡片</button>
+      <button type="button" class="bp-action" id="btn-track-cards">卡片追踪</button>
       <button type="button" class="bp-action" id="btn-accept-all"{% if not incoming %} disabled{% endif %}>全部签收</button>
     </div>
     <p class="bp-msg" id="ip-msg" role="status"></p>
