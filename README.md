@@ -46,9 +46,7 @@ ClassDesign/
 
 ## 运行说明
 
-> 数据库已完成，应用代码尚未实现，启动命令在 M0 完成后按实际实现修订。
-
-### 1. 数据库（已完成，可重复执行）
+### 1. 数据库（可重复执行）
 
 ```bash
 # schema.sql 里自带 CREATE DATABASE 与 USE，不用手工先建库
@@ -62,6 +60,9 @@ mysql -u root -p --default-character-set=utf8mb4 kanban < database/seed.sql
 - `boards`：协作圈，`invite_code` 唯一，成员靠邀请码加入。
 - `board_members`：`(board_id, user_id)` 复合主键，圈与用户的多对多关系，`role` 区分 owner 和 member。
 - `tasks`：`status` 取 `todo` / `doing` / `done`，`priority` 取 `high` / `medium` / `low`，`sort_order` 控制同列内顺序（拖拽改的就是它）。
+- `card_sends`：卡片投递记录。`status` 取 `pending` / `accepted` / `revoked`，只要还有 `pending`，对应卡片就不进看板列、只出现在接收人收件箱；签收后变 `accepted` 才进看板。`note` 是发送人留的附言。
+
+> **库已经存在、只缺某张表怎么办**：`schema.sql` 开头是 `DROP TABLE`，整份重跑会清空数据。升级已有库时，从脚本里单独复制缺少的那段 `CREATE TABLE` 执行即可，例如 11-30 新增的 `card_sends`。
 
 ### 2. 前端原型预览（无需 Python 依赖）
 
