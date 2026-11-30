@@ -12,6 +12,7 @@ CREATE DATABASE IF NOT EXISTS kanban
 USE kanban;
 
 -- 先删后建，方便反复初始化（按外键依赖倒序删）
+DROP TABLE IF EXISTS card_sends;
 DROP TABLE IF EXISTS tasks;
 DROP TABLE IF EXISTS board_members;
 DROP TABLE IF EXISTS boards;
@@ -88,3 +89,30 @@ CREATE TABLE tasks (
   CONSTRAINT fk_tasks_assignee FOREIGN KEY (assignee_id) REFERENCES users (id)  ON DELETE SET NULL,
   CONSTRAINT fk_tasks_creator  FOREIGN KEY (creator_id)  REFERENCES users (id)  ON DELETE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '待办事务表';
+
+-- -----------------------------------------------------------
+-- 5. 卡片投递与签收记录表
+-- 发送人把卡片发给接收人，先落一条 pending：卡片不进看板列，
+-- 只出现在接收人收件箱；接收人点签收后状态变 accepted，卡片才进看板。
+-- tasks 表不参与这层状态，历史数据零影响。
+-- -----------------------------------------------------------
+CREATE TABLE card_sends (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  task_id     INT UNSIGNED NOT NULL                COMMENT '被投递的卡片',
+  board_id    INT UNSIGNED NOT NULL                COMMENT '所属圈',
+  sender_id   INT UNSIGNED NOT NULL                COMMENT '发送人',
+  receiver_id INT UNSIGNED NOT NULL                COMMENT '接收人',
+  status      ENUM('pending', 'accepted', 'revoked') NOT NULL DEFAULT 'pending' COMMENT '投递状态',
+  note        VARCHAR(255) DEFAULT NULL            COMMENT '附言',
+  sent_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发送时间',
+  accepted_at DATETIME     DEFAULT NULL            COMMENT '签收时间',
+  PRIMARY KEY (id),
+  KEY idx_send_task (task_id),
+  KEY idx_send_receiver (receiver_id, status),
+  KEY idx_send_sender (sender_id, status),
+  KEY fk_send_board (board_id),
+  CONSTRAINT fk_send_task     FOREIGN KEY (task_id)     REFERENCES tasks (id)  ON DELETE CASCADE,
+  CONSTRAINT fk_send_board    FOREIGN KEY (board_id)    REFERENCES boards (id) ON DELETE CASCADE,
+  CONSTRAINT fk_send_sender   FOREIGN KEY (sender_id)   REFERENCES users (id)  ON DELETE CASCADE,
+  CONSTRAINT fk_send_receiver FOREIGN KEY (receiver_id) REFERENCES users (id)  ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '卡片投递与签收记录表';

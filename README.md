@@ -56,7 +56,7 @@ mysql -u root -p --default-character-set=utf8mb4 < database/schema.sql
 mysql -u root -p --default-character-set=utf8mb4 kanban < database/seed.sql
 ```
 
-建出来的是 `kanban` 库，四张表：`users`、`boards`、`board_members`、`tasks`。
+建出来的是 `kanban` 库，五张表：`users`、`boards`、`board_members`、`tasks`、`card_sends`。
 
 - `users`：`id` 是 4 位用户 ID（1000-9999），也是唯一标识；`username` 允许重名，只建普通索引不建唯一索引。
 - `boards`：协作圈，`invite_code` 唯一，成员靠邀请码加入。
@@ -115,7 +115,7 @@ python app.py
 
 | 模块 | 功能 | 状态 |
 |---|---|---|
-| 数据库 | 四张表 + 测试数据 | 已完成 |
+| 数据库 | 五张表 + 测试数据 | 已完成（`card_sends` 是卡片投递记录，11-30 加） |
 | 应用入口 | `app.py` + 应用工厂 + 蓝图路由 | 已完成（`python app.py` 可访问） |
 | 界面 | 三栏布局、深色主题、面板显隐开关 | 静态原型完成 |
 | 认证 | 注册 / 登录 / 登出，未登录接口返回 401 | 已完成（含密码规则、重名登录、用户名#id 展示） |

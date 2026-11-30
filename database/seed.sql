@@ -12,13 +12,15 @@ USE kanban;
 
 SET NAMES utf8mb4;
 
--- 清空旧数据（重复执行不会叠加）
+-- 清空旧数据（重复执行不会叠加，按外键依赖倒序）
+DELETE FROM card_sends;
 DELETE FROM tasks;
 DELETE FROM board_members;
 DELETE FROM boards;
 DELETE FROM users;
 ALTER TABLE boards AUTO_INCREMENT = 1;
 ALTER TABLE tasks AUTO_INCREMENT = 1;
+ALTER TABLE card_sends AUTO_INCREMENT = 1;
 
 -- -----------------------------------------------------------
 -- 用户：id 是 4 位数字，用户名允许重名，靠 id 区分、靠密码登录

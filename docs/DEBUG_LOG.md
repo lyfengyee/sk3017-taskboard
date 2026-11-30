@@ -146,6 +146,16 @@
 
 ---
 
+## BUG-009 ｜ 11-30 ｜ schema.sql 里少了 card_sends，从零建库会直接崩
+
+- **现象**：核对建库脚本时发现 `database/schema.sql` 只有 `users`、`boards`、`board_members`、`tasks` 四张表，而代码里已经用到 `card_sends`。如果有人按 README 执行 `mysql < schema.sql` 再跑应用，登录、看板都正常，一制作卡片就报 `Table 'kanban.card_sends' doesn't exist`。
+- **根因**：`card_sends` 表当时是直接在 MySQL 里手工 `CREATE TABLE` 建的，只改了 `models.py`，忘了把 DDL 落回 `schema.sql`。11-30 那次仓库事故恢复后，`schema.sql` 回到了 11-29 的版本，缺表这件事就一直没暴露——因为本地库里的表一直在，日常开发感觉不到。
+- **解决**：把 `card_sends` 的建表语句补进 `schema.sql`（字段、索引、四个外键全部对齐 `SHOW CREATE TABLE` 的实际结构），`DROP TABLE` 顺序把 `card_sends` 放在最前；`seed.sql` 的清空顺序也补上 `DELETE FROM card_sends` 并重置自增。
+- **验证方式**：不碰正式库。用脚本把 `schema.sql`、`seed.sql` 里的库名替换成 `kanban_verify`，在临时库上完整跑一遍建表 + 灌数据 → `SHOW TABLES` 五张表齐全、数据 3 用户 / 1 圈 / 3 成员 / 8 任务 → 再用 `DATABASE_URL` 环境变量指向临时库，跑通登录、看板、发卡、收件箱、签收、追踪整条链路 → 最后 `DROP DATABASE kanban_verify`，正式库一行没动。
+- **预防**：凡是手写 SQL 直接改库的操作，当场就要同步回 `schema.sql`；每次改完数据层，拿一个临时库从零跑一遍，这是唯一能发现"本地能跑、换台机器就崩"的办法。
+
+---
+
 ## 待记录
 
 <!--
