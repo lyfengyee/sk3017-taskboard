@@ -59,7 +59,7 @@ def check_worktree():
     dirty = git("status", "--porcelain")
     if not dirty:
         raise GitError("工作区没有改动，不需要提交")
-    print(f"[1/7] 工作区有 {len(dirty.splitlines())} 处改动")
+    print(f"[1/6] 工作区有 {len(dirty.splitlines())} 处改动")
 
 
 def prune_backups(keep=5):
@@ -81,7 +81,7 @@ def backup_source():
     shutil.copytree(ROOT, target, ignore=IGNORE, dirs_exist_ok=True)
     prune_backups()
     count = sum(len(files) for _, _, files in os.walk(target))
-    print(f"[2/7] 源码已备份 → {target}（{count} 个文件，只留最近 5 份）")
+    print(f"[2/6] 源码已备份 → {target}（{count} 个文件，只留最近 5 份）")
 
 
 def point_branch(branch):
