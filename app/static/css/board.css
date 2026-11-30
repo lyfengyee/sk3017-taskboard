@@ -1771,3 +1771,69 @@ body {
   color: var(--txt);
   border-color: var(--line-strong);
 }
+
+/* -----------------------------------------------------------
+   顶栏通知红点 / 使用说明弹窗
+   ----------------------------------------------------------- */
+.icon-btn { position: relative; }
+
+.notify-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  color: #fff;
+  background: #e2563f;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--bg-base);
+}
+
+.help-panel {
+  width: min(600px, 92vw);
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.help-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 2px;
+}
+
+.help-list > div {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.help-list > div:last-child { border-bottom: 0; }
+
+.help-list dt {
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.help-list dd {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--txt-dim);
+}
+
+.incoming-block.is-flash {
+  animation: block-flash 1.2s ease-out;
+}
+
+@keyframes block-flash {
+  0% { background: rgba(87, 157, 255, 0.3); }
+  100% { background: transparent; }
+}

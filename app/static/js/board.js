@@ -62,7 +62,8 @@
 
     const inbox = document.getElementById('panel-inbox');
     if (inbox) {
-      const shown = inbox.querySelectorAll('.mini-card').length;
+      // 待签收的 .send-card 也要算进去，只数 .mini-card 会把它们漏掉
+      const shown = inbox.querySelectorAll('.mini-card, .send-card').length;
       const badge = inbox.querySelector('.count');
       if (badge) badge.textContent = String(shown);
     }
@@ -1390,6 +1391,54 @@
         });
     });
   });
+
+  /* ---------------- 顶栏：通知与帮助 ---------------- */
+  const btnNotify = document.getElementById('btn-notify');
+  const btnHelp = document.getElementById('btn-help');
+  const helpModal = document.getElementById('help-modal');
+  const helpClose = document.getElementById('help-close');
+
+  function openHelp() {
+    if (helpModal) helpModal.hidden = false;
+  }
+
+  function closeHelp() {
+    if (helpModal) helpModal.hidden = true;
+  }
+
+  if (btnHelp) btnHelp.addEventListener('click', openHelp);
+  if (helpClose) helpClose.addEventListener('click', closeHelp);
+
+  if (helpModal) {
+    helpModal.addEventListener('click', function (e) {
+      if (e.target === helpModal) closeHelp();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !helpModal.hidden) closeHelp();
+    });
+  }
+
+  // 铃铛：有待签收就跳到收件箱的待签收区并闪一下，没有就提示一句
+  if (btnNotify) {
+    btnNotify.addEventListener('click', function () {
+      const pending = document.querySelectorAll('.btn-accept').length;
+      if (!pending) {
+        toast('暂时没有待签收的卡片', 'ok');
+        return;
+      }
+
+      showPanel('panel-inbox');
+      const block = document.querySelector('.incoming-block');
+      if (!block) return;
+
+      block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      block.classList.remove('is-flash');
+      void block.offsetWidth; // 强制回流，让动画能重播
+      block.classList.add('is-flash');
+      clearTimeout(block._flashTimer);
+      block._flashTimer = setTimeout(function () { block.classList.remove('is-flash'); }, 1400);
+    });
+  }
 
   /* ---------------- 用户菜单 ---------------- */
   const userBtn = document.getElementById('user-btn');

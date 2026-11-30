@@ -26,13 +26,14 @@
     <div class="topbar-right">
       <button class="btn-create" id="btn-create">＋ 新建任务</button>
       <span class="pill-days">{{ total if total is defined else 0 }} 个任务</span>
-      <button class="icon-btn" title="通知" aria-label="通知">
+      <button class="icon-btn" id="btn-notify" title="通知" aria-label="通知">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
           <path d="M18 15V10a6 6 0 1 0-12 0v5l-1.5 2.5h15L18 15Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path>
           <path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6"></path>
         </svg>
+        {% if incoming %}<span class="notify-dot" id="notify-dot">{{ incoming|length }}</span>{% endif %}
       </button>
-      <button class="icon-btn" title="帮助" aria-label="帮助">?</button>
+      <button class="icon-btn" id="btn-help" title="帮助" aria-label="帮助">?</button>
 
       <div class="user-menu">
         <button class="avatar" id="user-btn" title="{{ current_user.label }}" aria-haspopup="true" aria-expanded="false">
@@ -320,6 +321,50 @@
       </header>
       <p class="track-hint">你发出去的卡片。对方签收前可以继续修改，签收后就锁定。</p>
       <div class="track-list" id="track-list"></div>
+    </div>
+  </div>
+
+  <!-- 使用说明 -->
+  <div class="modal" id="help-modal" hidden>
+    <div class="modal-card help-panel">
+      <header class="tf-head">
+        <h2>使用说明</h2>
+        <button type="button" class="tf-close" id="help-close" aria-label="关闭">×</button>
+      </header>
+      <dl class="help-list">
+        <div>
+          <dt>新建任务</dt>
+          <dd>点顶部「新建任务」，或在任意列底部点「＋ 添加卡片」。负责人选自己就是自己的待办。</dd>
+        </div>
+        <div>
+          <dt>拖拽换列</dt>
+          <dd>卡片可以直接拖到别的列，松手就保存，刷新页面位置不会丢。别人的卡片拖不动。</dd>
+        </div>
+        <div>
+          <dt>搜索定位</dt>
+          <dd>顶部搜索框输关键词，下面会弹出联想列表；点一条就跳到那张卡并高亮 3 分钟。搜索不会隐藏其他卡片。</dd>
+        </div>
+        <div>
+          <dt>制作卡片发给别人</dt>
+          <dd>点右上角「⋯」→「制作卡片」，必须选一个接收人（不能发给自己）。发出去后卡片只在对方收件箱，不会直接进看板。</dd>
+        </div>
+        <div>
+          <dt>签收</dt>
+          <dd>收件箱「待签收」里点「签收」，卡片才落到看板「待办」列。也可以点顶部铃铛直接跳到待签收区。</dd>
+        </div>
+        <div>
+          <dt>卡片追踪</dt>
+          <dd>点「⋯」→「卡片追踪」，能看到自己发出的每张卡有没有被签收；对方签收前还能继续改，签收后就锁定。</dd>
+        </div>
+        <div>
+          <dt>筛选与批量</dt>
+          <dd>看板上方两个下拉按负责人、优先级筛选。点列头「⋯」进入批量模式，可以勾选多张一次删除。</dd>
+        </div>
+        <div>
+          <dt>协作圈</dt>
+          <dd>「⋯」里能看到成员名单和邀请码。圈主可以按「用户名#ID」直接拉人，也可以把邀请码发给对方自己加入。</dd>
+        </div>
+      </dl>
     </div>
   </div>
 

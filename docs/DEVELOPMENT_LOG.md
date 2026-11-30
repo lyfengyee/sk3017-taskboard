@@ -94,6 +94,15 @@
 **产出**：`index.html` 收件箱 ⋯ 加 id、浮层移到 body 层、新增附言字段；`board.js` 浮层开关抽成 `togglePopover` / `closeBoardPopover` 并支持双入口、附言提交、状态字段按模式显隐；`board.css` 浮层改 fixed、补 `.task-form .field[hidden]`。
 **里程碑**：M8 补完（M8 的界面入口此前只在看板 ⋯ 上可用）。
 
+### 2026-11-30（周一·夜）顶栏两个死按钮补上
+**今日进展**：
+1. 全文扫了一遍所有 `<button>` / `<form>` / `<select>`，逐个对照 JS 里有没有绑定。除了已知的收件箱 ⋯，只剩顶栏的"通知"（铃铛）和"帮助"（问号）是纯装饰，点了没反应。
+2. **铃铛**：有待签收卡片时显示红色数字角标（模板里按 `incoming|length` 渲染），点击自动打开收件箱面板、滚动到待签收区并闪一下；没有待签收就 toast 一句"暂时没有待签收的卡片"。
+3. **问号**：打开"使用说明"弹窗，8 条要点覆盖新建任务、拖拽换列、搜索定位、制作卡片、签收、卡片追踪、筛选与批量、协作圈。复用现有 modal 样式，点遮罩、点 × 或按 Esc 都能关。
+**遇到问题**：顺带发现一个计数 bug——`updateCounts()` 统计收件箱时只数 `.mini-card`（旧的未分配任务），漏了待签收的 `.send-card`，页面加载末尾一跑就把模板渲染的 1 覆盖成 0。已改成 `.mini-card, .send-card` 一起数。
+**产出**：`index.html` 铃铛加 `id="btn-notify"` 和角标、问号加 `id="btn-help"`、新增 `#help-modal`；`board.js` 新增通知跳转与帮助弹窗逻辑；`board.css` 新增 `.notify-dot`、`.help-panel`、`.help-list`、`.incoming-block.is-flash`。
+**里程碑**：M8 收尾，全站交互元素不再有死按钮。
+
 <!--
 以后每天照这个格式追加一条：
 ### 2026-MM-DD（周X）标题 —— 🚩 Mx（达成才写这段）
