@@ -158,6 +158,23 @@ python app.py
 
 `label` 就是界面用的展示名，格式 `用户名#id`，例如 `李明#1001`。邀请码只在圈主请求时返回，普通成员拿到空串。
 
+## 提交约定（重要）
+
+这台机器上 git 批量删改文件会被重定向进回收站，`merge` 中途被打断就会丢 `.git/objects`（详见 `docs/DEBUG_LOG.md` 的 BUG-001、BUG-005，11-30 连着出过两次）。所以不要手敲一串 git 命令，统一走脚本：
+
+```bash
+.venv\Scripts\python.exe tools\safe_git.py "feat: 做了什么"
+```
+
+脚本依次做：备份源码到 `../_backups/<时间戳>` → 一条 git 命令一步执行（超时就停）→ 提交 → 日期分支指向本次提交 → `reset --soft` 回退 → `merge --no-ff` 合并 → 校验工作区干净。备份目录只保留最近 5 份。
+
+几条铁律：
+
+- 任何 git 命令都不许串联，尤其 `branch -f`、`reset --hard`、`merge` 不能写在一条命令里；
+- 全程不用 `reset --hard`，它会把工作区一起冲掉；
+- 大批量操作前先备份整个目录；
+- 推送到 Gitee 是最靠谱的异地备份，做完一段就推一次。
+
 ## 文档索引
 
 - 数据库设计：`database/schema.sql`（含字段注释），接口见上方接口清单

@@ -58,13 +58,26 @@ def check_worktree():
     print(f"[1/7] 工作区有 {len(dirty.splitlines())} 处改动")
 
 
+def prune_backups(keep=5):
+    """只留最近几份备份，别让 _backups 越堆越大。"""
+    if not BACKUP_ROOT.is_dir():
+        return
+    dirs = sorted(
+        [d for d in BACKUP_ROOT.iterdir() if d.is_dir() and d.name.startswith("ClassDesign_")],
+        key=lambda d: d.name,
+    )
+    for old in dirs[:-keep]:
+        shutil.rmtree(old, ignore_errors=True)
+
+
 def backup_source():
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     target = BACKUP_ROOT / f"ClassDesign_{stamp}"
     BACKUP_ROOT.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT, target, ignore=IGNORE, dirs_exist_ok=True)
+    prune_backups()
     count = sum(len(files) for _, _, files in os.walk(target))
-    print(f"[2/7] 源码已备份 → {target}（{count} 个文件）")
+    print(f"[2/7] 源码已备份 → {target}（{count} 个文件，只留最近 5 份）")
 
 
 def point_branch(branch):
