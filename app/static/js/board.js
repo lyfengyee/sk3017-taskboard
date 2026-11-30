@@ -984,68 +984,129 @@
       .catch(function () { setBpMsg('网络异常，移除失败', 'error'); });
   }
 
-  /* 看板 ⋯ 和收件箱 ⋯ 共用一个浮层 */
+  /* 两个 ⋯ 各自管一个浮层：看板管制作/追踪/成员，收件箱只管收进来的卡片 */
   const inboxMenuBtn = document.getElementById('inbox-menu-btn');
-  const popoverTriggers = [boardMenuBtn, inboxMenuBtn].filter(Boolean);
+  const inboxPopover = document.getElementById('inbox-popover');
+  const ipCount = document.getElementById('ip-count');
+  const ipMsg = document.getElementById('ip-msg');
+  const btnAcceptAll = document.getElementById('btn-accept-all');
+
   let popoverAnchor = null;
+  let activePopover = null;
+
+  function setIpMsg(text, type) {
+    if (!ipMsg) return;
+    ipMsg.textContent = text || '';
+    ipMsg.className = 'bp-msg' + (type ? ' is-' + type : '');
+  }
 
   // 浮层是 position: fixed，按触发按钮的实时位置摆，别越出窗口
-  function positionPopover(btn) {
-    if (!boardPopover || !btn) return;
+  function positionPopover(popover, btn) {
+    if (!popover || !btn) return;
     const rect = btn.getBoundingClientRect();
-    const width = boardPopover.offsetWidth || 268;
+    const width = popover.offsetWidth || 268;
     let left = rect.right - width;
     if (left < 8) left = 8;
     if (left + width > window.innerWidth - 8) left = window.innerWidth - width - 8;
-    boardPopover.style.left = left + 'px';
-    boardPopover.style.top = rect.bottom + 6 + 'px';
+    popover.style.left = left + 'px';
+    popover.style.top = rect.bottom + 6 + 'px';
   }
 
-  function closeBoardPopover() {
-    if (!boardPopover || boardPopover.hidden) return;
-    boardPopover.hidden = true;
+  function closeActivePopover() {
+    if (activePopover) activePopover.hidden = true;
     if (popoverAnchor) popoverAnchor.setAttribute('aria-expanded', 'false');
+    activePopover = null;
     popoverAnchor = null;
   }
 
-  function togglePopover(btn) {
-    if (!boardPopover || !btn) return;
+  function togglePopover(popover, btn) {
+    if (!popover || !btn) return;
     // 同一个按钮再点一次就收起
-    if (!boardPopover.hidden && popoverAnchor === btn) {
-      closeBoardPopover();
+    if (!popover.hidden && popoverAnchor === btn) {
+      closeActivePopover();
       return;
     }
-    boardPopover.hidden = false;
+    // 另一个浮层开着的话先关掉，保证同时只开一个
+    closeActivePopover();
+
+    popover.hidden = false;
+    activePopover = popover;
     popoverAnchor = btn;
     btn.setAttribute('aria-expanded', 'true');
-    setBpMsg('');
-    loadBoard();
-    positionPopover(btn);
+    positionPopover(popover, btn);
+    return popover;
   }
 
-  popoverTriggers.forEach(function (btn) {
-    btn.addEventListener('click', function (e) {
+  if (boardMenuBtn && boardPopover) {
+    boardMenuBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      togglePopover(btn);
+      if (togglePopover(boardPopover, boardMenuBtn)) {
+        setBpMsg('');
+        loadBoard();
+      }
     });
-  });
+  }
+
+  if (inboxMenuBtn && inboxPopover) {
+    inboxMenuBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (togglePopover(inboxPopover, inboxMenuBtn)) {
+        setIpMsg('');
+        // 待签收数量以页面上的卡片为准，跟签收后的状态保持一致
+        const pending = document.querySelectorAll('.btn-accept').length;
+        if (ipCount) ipCount.textContent = pending + ' 张待签收';
+        if (btnAcceptAll) btnAcceptAll.disabled = pending === 0;
+      }
+    });
+  }
 
   document.addEventListener('click', function (e) {
-    if (!boardPopover || boardPopover.hidden) return;
-    if (boardPopover.contains(e.target)) return;
-    if (popoverTriggers.some(function (b) { return b.contains(e.target); })) return;
-    closeBoardPopover();
+    if (!activePopover) return;
+    if (activePopover.contains(e.target)) return;
+    if (popoverAnchor && popoverAnchor.contains(e.target)) return;
+    closeActivePopover();
   });
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    closeBoardPopover();
+    closeActivePopover();
   });
 
   window.addEventListener('resize', function () {
-    if (!boardPopover || boardPopover.hidden || !popoverAnchor) return;
-    positionPopover(popoverAnchor);
+    if (!activePopover || activePopover.hidden || !popoverAnchor) return;
+    positionPopover(activePopover, popoverAnchor);
   });
+
+  // 收件箱 ⋯ 里的「全部签收」
+  if (btnAcceptAll) {
+    btnAcceptAll.addEventListener('click', function () {
+      const pending = document.querySelectorAll('.btn-accept').length;
+      if (!pending) {
+        setIpMsg('没有待签收的卡片', 'error');
+        return;
+      }
+      if (!window.confirm('把这 ' + pending + ' 张待签收的卡片全部签收？签收后会进看板待办列。')) return;
+
+      btnAcceptAll.disabled = true;
+      setIpMsg('签收中…');
+
+      apiFetch('/api/cards/accept-all', { method: 'POST' })
+        .then(function (res) {
+          if (!res) return;
+          if (res.code !== 0) {
+            btnAcceptAll.disabled = false;
+            setIpMsg(res.msg || '签收失败', 'error');
+            return;
+          }
+          toast(res.msg || '已全部签收', 'ok');
+          setTimeout(function () { window.location.reload(); }, 600);
+        })
+        .catch(function () {
+          btnAcceptAll.disabled = false;
+          setIpMsg('网络异常，签收失败', 'error');
+        });
+    });
+  }
 
   if (bpAdd) {
     const addBtn = bpAdd.querySelector('button');
@@ -1326,14 +1387,14 @@
 
   if (btnMakeCard) {
     btnMakeCard.addEventListener('click', function () {
-      closeBoardPopover();
+      closeActivePopover();
       openModal(null, 'todo', 'send');
     });
   }
 
   if (btnTrackCards) {
     btnTrackCards.addEventListener('click', function () {
-      closeBoardPopover();
+      closeActivePopover();
       openTrack();
     });
   }

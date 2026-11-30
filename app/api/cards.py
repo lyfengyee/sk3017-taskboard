@@ -201,6 +201,26 @@ def accept_card(send_id):
     return ok(_send_json(send), "已签收，卡片放进看板了")
 
 
+@bp.post("/cards/accept-all")
+@login_required
+def accept_all():
+    """一次签收我收到的全部待签收卡片。"""
+    pending = CardSend.query.filter_by(
+        receiver_id=current_user.id, status="pending"
+    ).all()
+    if not pending:
+        return fail("没有待签收的卡片")
+
+    now = datetime.now()
+    for send in pending:
+        send.status = "accepted"
+        send.accepted_at = now
+        if send.task is not None:
+            send.task.status = "todo"
+    db.session.commit()
+    return ok({"count": len(pending)}, f"已签收 {len(pending)} 张卡片")
+
+
 @bp.patch("/cards/<int:send_id>")
 @login_required
 def update_card(send_id):

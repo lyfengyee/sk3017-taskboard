@@ -1812,3 +1812,21 @@ body {
   0% { background: rgba(87, 157, 255, 0.3); }
   100% { background: transparent; }
 }
+
+/* 收件箱 ⋯ 的菜单：标题在上、动作在下，所以按钮块不要下边框 */
+#inbox-popover .bp-head {
+  padding: 2px 4px 8px;
+}
+
+#inbox-popover .bp-actions {
+  padding: 8px 0 2px;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.bp-action:disabled {
+  color: var(--txt-faint);
+  cursor: default;
+}
+
+.bp-action:disabled:hover { background: transparent; }
