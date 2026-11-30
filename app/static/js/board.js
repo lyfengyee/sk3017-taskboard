@@ -898,20 +898,6 @@
     });
   }
 
-  /* ---------------- 收件箱快速记录 ---------------- */
-  const inboxInput = document.querySelector('.inline-add input');
-  if (inboxInput) {
-    inboxInput.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      const text = inboxInput.value.trim();
-      if (!text) return;
-      openModal(null, 'todo');
-      tfTitleInput.value = text;
-      inboxInput.value = '';
-    });
-  }
-
   /* ---------------- 协作圈成员浮层 ---------------- */
   const boardMenuBtn = document.getElementById('board-menu-btn');
   const boardPopover = document.getElementById('board-popover');

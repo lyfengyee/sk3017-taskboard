@@ -96,10 +96,6 @@
         </div>
       </div>
 
-      <form class="inline-add" onsubmit="return false;">
-        <input type="text" placeholder="添加任务卡片" aria-label="添加任务卡片">
-      </form>
-
       <div class="inbox-list">
         {% for task in inbox %}
         <article class="mini-card" data-id="{{ task.id }}">

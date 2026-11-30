@@ -357,31 +357,6 @@ body {
    ----------------------------------------------------------- */
 .inbox { flex: 0 0 258px; }
 
-.inline-add {
-  flex: 0 0 auto;
-  padding: 0 12px 10px;
-}
-
-.inline-add input {
-  width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  font-size: 13px;
-  color: var(--txt);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  outline: 0;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.inline-add input::placeholder { color: var(--txt-faint); }
-
-.inline-add input:focus {
-  border-color: rgba(87, 157, 255, 0.6);
-  background: rgba(255, 255, 255, 0.09);
-}
-
 .inbox-list {
   flex: 1 1 auto;
   min-height: 0;
