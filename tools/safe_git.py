@@ -16,7 +16,11 @@
 
 流程
 ----
-add → commit → branch -f 日期分支 → reset --soft HEAD~1 → merge --no-ff 日期分支
+add → commit → branch -f 日期分支（只动指针）
+
+注意：**不做 merge**。这台机器上 merge 需要批量更新工作区文件，
+触发 .git 被删的概率很高（11-30 连挂两次），所以日期分支和 master
+直接指向同一个提交，代价是历史里没有 merge 节点。
 """
 import os
 import shutil
@@ -100,34 +104,26 @@ def main():
         backup_source()
 
         git("add", "-A")
-        print("[3/7] 已暂存全部改动")
+        print("[3/6] 已暂存全部改动")
 
         git("commit", "-m", message)
-        print(f"[4/7] 已提交：{git('log', '--oneline', '-1')}")
+        print(f"[4/6] 已提交：{git('log', '--oneline', '-1')}")
 
         point_branch(branch)
-        print(f"[5/7] 日期分支 {branch} 指向本次提交")
-
-        git("reset", "--soft", "HEAD~1")
-        print("[6/7] master 回退到合并前（--soft，工作区没动）")
-
-        git("merge", "--no-ff", branch, "-m", f"merge: {branch} {message}")
-        print(f"[7/7] 已合并：{git('log', '--oneline', '-1')}")
+        print(f"[5/6] 日期分支 {branch} 已指向本次提交（只动指针，不切分支不合并）")
     except GitError as exc:
         print(f"\n[失败] {exc}")
-        print(
-            "已停止，不继续往下执行。\n"
-            f"如果卡在 merge 阶段，先看 `git status`："
-            f"能修就修，修不了用 `git merge --abort` 退回，再重跑。"
-        )
+        print("已停止，不继续往下执行。工作区没有被动过，修完问题可以重跑。")
         return 1
 
     left = git("status", "--porcelain")
     if left:
-        print(f"[警告] 合并后工作区还有未提交改动：\n{left}")
+        print(f"[警告] 提交后工作区还有未提交改动：\n{left}")
         return 2
 
-    print("完成，工作区干净。推送等你发话：git push origin master")
+    print("[6/6] 完成，工作区干净。")
+    print("历史里没有 merge 节点：这台机器上 merge 会把 .git 搞没，所以日期分支和 master 指向同一个提交。")
+    print("推送等你发话：git push origin master 2026-xx-xx")
     return 0
 
 
