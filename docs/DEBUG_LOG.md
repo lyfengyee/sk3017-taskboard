@@ -156,6 +156,38 @@
 
 ---
 
+## BUG-010 ｜ 11-30 ｜ 圈子 ID 换类型时邀请码被截断，迁移脚本半途而废
+
+- **现象**：多圈改造写了一次性迁移脚本，第一步把 `invite_code` 从 CHAR(8) 缩成 CHAR(6)，直接报 `pymysql.err.DataError: (1265, "Data truncated for column 'invite_code' at row 1")`。报错之后脚本里后面的语句全跟着失败，而 `boards.id` 已经变成了 `char(3)`、三个外键也已经删掉了，库卡在"新类型旧数据"的半新半旧状态，页面一打开就报错。
+- **根因**：旧邀请码 `KANBAN26` 正好 8 位，MySQL 严格模式下缩列宽会直接拒绝并截断；而 `ALTER TABLE ... MODIFY` 是 DDL，MySQL 8 不能回滚，脚本前面 DROP FOREIGN KEY 那一步的改动已经生效了。也就是说"删外键 → 改类型 → 回填 → 重建外键"这串操作并不在同一个事务里，中间任何一步失败都不会自己退回去。
+- **解决**：第二版脚本先把每行邀请码 UPDATE 成合法占位值（`T00000`、`T00001`），再缩列宽，最后统一分配正式邀请码；每一步执行前先查 `information_schema` 看当前状态，做过就跳过，脚本可以反复跑。
+  ```python
+  cur.execute(
+      "SELECT DATA_TYPE, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS "
+      "WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'boards' AND COLUMN_NAME = 'invite_code'",
+      (DB,),
+  )
+  ```
+- **预防**：改列宽 / 改类型前先 `SELECT MAX(LENGTH(col)) FROM 表` 看清最长值，别拿"我以为都很短"当依据；迁移脚本一律写成幂等的，每步先查当前状态再决定做不做；DDL 不能回滚，所以别把"删外键、改类型、回填数据"当成一个原子操作来设计，要按"断了能续跑"来写。
+
+---
+
+## BUG-011 ｜ 11-30 ｜ 头像菜单里的"圈子成员"点一下就消失
+
+- **现象**：点右上角头像打开菜单 → 点"圈子成员"，成员浮层闪一下或者根本不出现，什么也看不到；而看板标题旁边那个 ⋯ 打开同一个成员浮层是正常的。
+- **根因**：`board.js` 里给 `document` 挂了"点击浮层外面就关"的监听，判断顺序是 `if (!activePopover) return; if (activePopover.contains(e.target)) return; if (popoverAnchor && popoverAnchor.contains(e.target)) return; closeActivePopover();`。"圈子成员"按钮在头像浮层里、不在成员浮层里，`activePopover.contains(e.target)` 不成立，于是事件冒泡到 document 后立刻执行 `closeActivePopover()`，刚打开的成员浮层被自己关掉了。
+- **解决**：在"圈子成员"按钮的 click 处理器最前面 `e.stopPropagation()`，并手动把头像浮层收起来（`userPopover.hidden = true`、`aria-expanded` 设回 false），再打开成员浮层。
+  ```js
+  e.stopPropagation();
+  if (userPopover) userPopover.hidden = true;
+  if (userBtn) userBtn.setAttribute('aria-expanded', 'false');
+  togglePopover(boardPopover, boardMenuBtn);
+  ```
+- **验证方式**：用无头 Edge 开 remote debugging，通过 CDP 在真实页面里 `document.getElementById('up-members-btn').click()`，再读 `#board-popover.hidden` 为 false、成员列表 4 人、邀请码正常显示，确认不是"看起来能点"而已。
+- **预防**：凡是在一个浮层里放"打开另一个浮层"的按钮，都要在它的 click 里 `stopPropagation()`；全局的"点外面关闭"监听永远比你以为的更早触发，写浮层嵌套时要先想清楚事件会冒到哪。
+
+---
+
 ## 待记录
 
 <!--

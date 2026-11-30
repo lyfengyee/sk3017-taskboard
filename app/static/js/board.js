@@ -15,6 +15,9 @@
 
   // 当前登录用户，判权限用（模板 body 上的 data-user-id）
   const currentUserId = Number(document.body.dataset.userId || 0);
+  // 当前圈的圈主，圈主可以改圈里任何卡片（模板 body 上的 data-board-owner）
+  const boardOwnerId = Number(document.body.dataset.boardOwner || 0);
+  const isBoardOwner = boardOwnerId !== 0 && boardOwnerId === currentUserId;
 
   const PRIORITY_LABEL = { high: '高', medium: '中', low: '低' };
   const PRIORITY_CLASS = { high: 'chip-hi', medium: 'chip-mid', low: 'chip-low' };
@@ -562,8 +565,9 @@
     editingSendId = sendId || null;
 
     const isSend = modalMode === 'send' || modalMode === 'send-edit';
-    // 负责人是别人时只读；发送模式下不算（那是发给别人的卡）
+    // 负责人是别人时只读；圈主例外，本圈任何卡片都能改
     const readOnly = modalMode === 'task'
+      && !isBoardOwner
       && !!(task && task.assignee && Number(task.assignee.id) !== currentUserId);
 
     let titleText = task ? '编辑任务' : '新建任务';
@@ -1529,6 +1533,132 @@
           logoutBtn.textContent = '退出登录';
           window.alert('退出失败，请检查网络后重试');
         });
+    });
+  }
+
+  /* ---------------- 头像菜单：我的圈子（切换 / 加入 / 新建 / 改名） ---------------- */
+  const upBoards = document.getElementById('up-boards');
+  const upJoin = document.getElementById('up-join');
+  const upJoinCode = document.getElementById('up-join-code');
+  const upCreate = document.getElementById('up-create');
+  const upName = document.getElementById('up-name');
+  const upRename = document.getElementById('up-rename');
+  const upCopy = document.getElementById('up-copy');
+  const upCode = document.getElementById('up-code');
+  const upMembersBtn = document.getElementById('up-members-btn');
+  const upMsg = document.getElementById('up-msg');
+
+  function setUpMsg(text, type) {
+    if (!upMsg) return;
+    upMsg.textContent = text || '';
+    upMsg.className = 'up-msg' + (type ? ' is-' + type : '');
+  }
+
+  function reloadSoon(delay) {
+    setTimeout(function () { window.location.reload(); }, delay || 450);
+  }
+
+  // 点圈子名字就切过去，页面要重渲染，所以切完直接刷新
+  if (upBoards) {
+    upBoards.addEventListener('click', function (e) {
+      const btn = e.target.closest('.up-board');
+      if (!btn) return;
+      if (btn.classList.contains('is-current')) {
+        setUpMsg('已经在这个圈子里了');
+        return;
+      }
+      setUpMsg('切换中…');
+      apiFetch('/api/board/switch', {
+        method: 'POST',
+        body: { board_id: btn.dataset.boardId }
+      })
+        .then(function (res) {
+          if (!res) return;
+          if (res.code !== 0) { setUpMsg(res.msg || '切换失败', 'error'); return; }
+          setUpMsg(res.msg, 'ok');
+          reloadSoon(350);
+        })
+        .catch(function () { setUpMsg('网络异常，切换失败', 'error'); });
+    });
+  }
+
+  if (upJoin) {
+    upJoin.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const code = upJoinCode ? upJoinCode.value.trim() : '';
+      if (!code) { setUpMsg('先填邀请码', 'error'); return; }
+      setUpMsg('加入中…');
+      apiFetch('/api/board/join', {
+        method: 'POST',
+        body: { invite_code: code }
+      })
+        .then(function (res) {
+          if (!res) return;
+          if (res.code !== 0) { setUpMsg(res.msg || '加入失败', 'error'); return; }
+          setUpMsg(res.msg, 'ok');
+          reloadSoon(400);
+        })
+        .catch(function () { setUpMsg('网络异常，加入失败', 'error'); });
+    });
+  }
+
+  if (upCreate) {
+    upCreate.addEventListener('click', function () {
+      const name = window.prompt('给新圈子起个名字', '我的新圈子');
+      if (name === null) return;
+      setUpMsg('创建中…');
+      apiFetch('/api/board', { method: 'POST', body: { name: name } })
+        .then(function (res) {
+          if (!res) return;
+          if (res.code !== 0) { setUpMsg(res.msg || '创建失败', 'error'); return; }
+          setUpMsg(res.msg, 'ok');
+          reloadSoon(400);
+        })
+        .catch(function () { setUpMsg('网络异常，创建失败', 'error'); });
+    });
+  }
+
+  if (upRename) {
+    upRename.addEventListener('click', function () {
+      const name = upName ? upName.value.trim() : '';
+      if (!name) { setUpMsg('圈子名字不能为空', 'error'); return; }
+      setUpMsg('保存中…');
+      apiFetch('/api/board', { method: 'PATCH', body: { name: name } })
+        .then(function (res) {
+          if (!res) return;
+          if (res.code !== 0) { setUpMsg(res.msg || '改名失败', 'error'); return; }
+          setUpMsg(res.msg, 'ok');
+          reloadSoon(400);
+        })
+        .catch(function () { setUpMsg('网络异常，改名失败', 'error'); });
+    });
+  }
+
+  if (upCopy) {
+    upCopy.addEventListener('click', function () {
+      const code = upCode ? upCode.textContent : '';
+      if (!code) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code)
+          .then(function () { setUpMsg('邀请码已复制', 'ok'); })
+          .catch(function () { setUpMsg('复制失败，手动选中复制吧', 'error'); });
+      } else {
+        setUpMsg('当前浏览器不支持自动复制：' + code);
+      }
+    });
+  }
+
+  // 成员管理直接复用看板 ⋯ 的浮层，不另做一套
+  if (upMembersBtn && boardMenuBtn && boardPopover) {
+    upMembersBtn.addEventListener('click', function (e) {
+      // 关键：不能让它冒泡到 document，否则"点外面就关"的监听会立刻把浮层关掉
+      e.stopPropagation();
+      if (userPopover) userPopover.hidden = true;
+      if (userBtn) userBtn.setAttribute('aria-expanded', 'false');
+      if (togglePopover(boardPopover, boardMenuBtn)) {
+        setBpMsg('');
+        loadBoard();
+      }
     });
   }
 

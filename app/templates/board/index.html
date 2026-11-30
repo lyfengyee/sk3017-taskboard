@@ -6,7 +6,7 @@
   <title>团队任务看板</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/board.css') }}">
 </head>
-<body data-user-id="{{ current_user.id }}">
+<body data-user-id="{{ current_user.id }}" data-board-owner="{{ board.owner_id if board else '' }}">
 
   <!-- 顶部栏 -->
   <header class="topbar">
@@ -47,11 +47,55 @@
               <span>当前登录账号</span>
             </div>
           </div>
+
           <dl class="up-meta">
             <div><dt>用户名</dt><dd>{{ current_user.username }}</dd></div>
             <div><dt>用户 ID</dt><dd>{{ current_user.id }}</dd></div>
           </dl>
           <button class="up-logout" id="btn-logout">退出登录</button>
+
+          <!-- 圈子管理入口：切换 / 新建 / 加入 / 改名 / 邀请码 / 成员 -->
+          <div class="up-section">
+            <div class="up-sec-head">
+              <span>我的圈子</span>
+              <button type="button" class="up-link" id="up-create">＋ 新建圈子</button>
+            </div>
+            <ul class="up-boards" id="up-boards">
+              {% for b in boards %}
+              <li>
+                <button type="button" class="up-board{% if board and b.id == board.id %} is-current{% endif %}" data-board-id="{{ b.id }}">
+                  <span class="up-board-name">{{ b.name }}</span>
+                  <span class="up-board-code">{{ b.id }}</span>
+                  {% if b.owner_id == current_user.id %}<span class="up-owner-tag">圈主</span>{% endif %}
+                </button>
+              </li>
+              {% else %}
+              <li class="up-empty">还没有圈子，输入邀请码加入一个</li>
+              {% endfor %}
+            </ul>
+
+            <form class="up-join" id="up-join">
+              <input type="text" id="up-join-code" placeholder="输入邀请码加入圈子" maxlength="6" autocomplete="off" aria-label="邀请码">
+              <button type="submit">加入</button>
+            </form>
+
+            {% if board and board.owner_id == current_user.id %}
+            <div class="up-manage" id="up-manage">
+              <div class="up-row">
+                <input type="text" id="up-name" maxlength="100" value="{{ board.name }}" aria-label="圈子名字">
+                <button type="button" class="up-small-btn" id="up-rename">改名</button>
+              </div>
+              <div class="up-row up-code-row">
+                <span class="up-label">邀请码</span>
+                <code id="up-code">{{ board.invite_code }}</code>
+                <button type="button" class="up-link" id="up-copy">复制</button>
+              </div>
+              <button type="button" class="up-members-btn" id="up-members-btn">圈子成员</button>
+            </div>
+            {% endif %}
+
+            <p class="up-msg" id="up-msg" role="status"></p>
+          </div>
         </div>
       </div>
     </div>
@@ -106,8 +150,6 @@
             <span class="mini-time">{{ task.status_label }}</span>
           </div>
         </article>
-        {% else %}
-        <p class="muted">没有待整理的任务</p>
         {% endfor %}
       </div>
     </section>
@@ -149,6 +191,7 @@
     <section class="panel board" id="panel-board" aria-label="看板">
       <div class="panel-head board-head">
         <h2>{{ board.name if board else '我的看板' }}</h2>
+        {% if board %}<span class="board-code" title="圈子 ID">{{ board.id }}</span>{% endif %}
         {% if board %}<span class="board-tag">{{ board.members|length }} 人</span>{% endif %}
         {% if board %}
         <div class="board-menu-wrap">
@@ -160,7 +203,7 @@
       {% if not board %}
       <p class="muted" style="padding: 4px 14px;">你还没有加入任何协作圈。</p>
       <form class="join-form" id="join-form">
-        <input type="text" id="join-code" placeholder="输入邀请码，例如 KANBAN26" maxlength="8" autocomplete="off">
+        <input type="text" id="join-code" placeholder="输入邀请码，例如 Kbn26Q" maxlength="6" autocomplete="off">
         <button type="submit">加入</button>
       </form>
       <p class="join-msg" id="join-msg" role="status"></p>
@@ -357,8 +400,8 @@
           <dd>看板上方两个下拉按负责人、优先级筛选。点列头「⋯」进入批量模式，可以勾选多张一次删除。</dd>
         </div>
         <div>
-          <dt>协作圈</dt>
-          <dd>「⋯」里能看到成员名单和邀请码。圈主可以按「用户名#ID」直接拉人，也可以把邀请码发给对方自己加入。</dd>
+          <dt>协作圈与多圈切换</dt>
+          <dd>点右上角头像打开"我的圈子"：点一下切换圈子，也能新建圈子或用邀请码加入别人的圈子。圈主可以改圈名、看邀请码、加人踢人；成员不能自己退圈。</dd>
         </div>
       </dl>
     </div>

@@ -37,25 +37,28 @@ CREATE TABLE users (
 
 -- -----------------------------------------------------------
 -- 2. 多人协作圈表（看板 / 协作空间）
+-- id：3 位大写字母，注册/新建圈子时随机生成、查重，和 4 位数字的用户 ID 一眼能区分
+-- invite_code：6 位随机邀请码，大小写字母 + 数字
+-- 一个用户可以加入多个圈子，当前看哪个圈记在登录会话里
 -- -----------------------------------------------------------
 CREATE TABLE boards (
-  id          INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  id          CHAR(3)      NOT NULL                COMMENT '圈子 ID：3 位大写字母（如 QKB）',
   name        VARCHAR(100) NOT NULL                COMMENT '圈子名称',
   description VARCHAR(255) DEFAULT NULL            COMMENT '简介',
   owner_id    INT UNSIGNED NOT NULL                COMMENT '创建者',
-  invite_code CHAR(8)      NOT NULL                COMMENT '加入圈子的邀请码',
+  invite_code CHAR(6)      NOT NULL                COMMENT '加入圈子的邀请码，6 位随机字母数字',
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (id),
   UNIQUE KEY uk_boards_invite (invite_code),
   KEY idx_boards_owner (owner_id),
   CONSTRAINT fk_boards_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '多人协作圈表';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '多人协作圈表（圈子 ID 为 3 位大写字母）';
 
 -- -----------------------------------------------------------
 -- 3. 协作圈成员表（圈与用户多对多，第三张表存不下这个关系）
 -- -----------------------------------------------------------
 CREATE TABLE board_members (
-  board_id  INT UNSIGNED NOT NULL COMMENT '圈',
+  board_id  CHAR(3)      NOT NULL COMMENT '圈（3 位大写字母）',
   user_id   INT UNSIGNED NOT NULL COMMENT '成员',
   role      ENUM('owner', 'member') NOT NULL DEFAULT 'member' COMMENT '角色',
   joined_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '加入时间',
@@ -71,7 +74,7 @@ CREATE TABLE board_members (
 -- -----------------------------------------------------------
 CREATE TABLE tasks (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
-  board_id    INT UNSIGNED NOT NULL                COMMENT '所属圈',
+  board_id    CHAR(3)      NOT NULL                COMMENT '所属圈（3 位大写字母）',
   title       VARCHAR(120) NOT NULL                COMMENT '标题',
   description TEXT         DEFAULT NULL            COMMENT '描述',
   status      ENUM('todo', 'doing', 'done') NOT NULL DEFAULT 'todo'     COMMENT '所在列',
@@ -99,7 +102,7 @@ CREATE TABLE tasks (
 CREATE TABLE card_sends (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
   task_id     INT UNSIGNED NOT NULL                COMMENT '被投递的卡片',
-  board_id    INT UNSIGNED NOT NULL                COMMENT '所属圈',
+  board_id    CHAR(3)      NOT NULL                COMMENT '所属圈（3 位大写字母）',
   sender_id   INT UNSIGNED NOT NULL                COMMENT '发送人',
   receiver_id INT UNSIGNED NOT NULL                COMMENT '接收人',
   status      ENUM('pending', 'accepted', 'revoked') NOT NULL DEFAULT 'pending' COMMENT '投递状态',

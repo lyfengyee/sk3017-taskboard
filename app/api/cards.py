@@ -11,6 +11,7 @@ from datetime import datetime
 from flask import request
 from flask_login import current_user, login_required
 
+from ..board_scope import current_board
 from ..extensions import db
 from ..models import BoardMember, CardSend, Task
 from . import bp, fail, ok
@@ -103,10 +104,11 @@ def send_card():
     board_ids = _board_ids()
     if not board_ids:
         return fail("你还没有加入任何协作圈")
-    try:
-        board_id = int(data.get("board_id") or min(board_ids))
-    except (TypeError, ValueError):
-        return fail("协作圈参数不合法")
+    # 默认落在当前正在看的圈子；显式传 board_id 时必须是自己的圈
+    board = current_board()
+    board_id = board.id if board else ""
+    if data.get("board_id"):
+        board_id = str(data["board_id"]).strip().upper()
     if board_id not in board_ids:
         return fail("无权在该圈子发送卡片", status=403)
 

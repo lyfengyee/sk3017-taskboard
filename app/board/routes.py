@@ -1,27 +1,19 @@
 """看板页面路由。
 
 查询当前用户所在协作圈的任务，按状态分列、按截止日期分组后交给模板渲染。
+一个人可以加入多个圈子，右上角头像里切换当前圈。
 """
 from datetime import date, timedelta
 
 from flask import render_template
 from flask_login import current_user, login_required
 
+from ..board_scope import current_board, my_boards
 from ..extensions import db
-from ..models import Board, BoardMember, CardSend, Task
+from ..models import CardSend, Task
 from . import bp
 
 COLUMNS = [("todo", "待办"), ("doing", "进行中"), ("done", "已完成")]
-
-
-def _current_board():
-    """当前用户所在的第一个协作圈，没有就返回 None。"""
-    return (
-        Board.query.join(BoardMember, BoardMember.board_id == Board.id)
-        .filter(BoardMember.user_id == current_user.id)
-        .order_by(Board.id)
-        .first()
-    )
 
 
 def _plan_groups(tasks):
@@ -48,11 +40,13 @@ def _plan_groups(tasks):
 @bp.get("/board")
 @login_required
 def index():
-    board = _current_board()
+    boards = my_boards()
+    board = current_board(boards)
     if board is None:
         return render_template(
             "board/index.html",
             board=None,
+            boards=[],
             columns=[],
             inbox=[],
             incoming=[],
@@ -89,6 +83,7 @@ def index():
     return render_template(
         "board/index.html",
         board=board,
+        boards=boards,
         columns=columns,
         # 没分配负责人的任务算待整理，放收件箱
         inbox=[t for t in tasks if t.assignee_id is None],

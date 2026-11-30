@@ -18,7 +18,6 @@ DELETE FROM tasks;
 DELETE FROM board_members;
 DELETE FROM boards;
 DELETE FROM users;
-ALTER TABLE boards AUTO_INCREMENT = 1;
 ALTER TABLE tasks AUTO_INCREMENT = 1;
 ALTER TABLE card_sends AUTO_INCREMENT = 1;
 
@@ -33,15 +32,19 @@ INSERT INTO users (id, username, password_hash, email, avatar_color) VALUES
 (1003, '王芳', 'pbkdf2:sha256:600000$Bq5tH9mL$ecda183c29a8e0ffeb6bab23ae6fe3298c0f5f5d4600d19e1115da5381f66018', 'wangfang@example.com', '#a5c9f5');
 
 -- -----------------------------------------------------------
--- 协作圈：一个默认圈，邀请码 KANBAN26
+-- 协作圈：圈子 ID 是 3 位大写字母，邀请码是 6 位字母数字
+-- 1001 同时在两个圈里，用来演示"我的圈子"切换
 -- -----------------------------------------------------------
 INSERT INTO boards (id, name, description, owner_id, invite_code) VALUES
-(1, '团队任务看板', 'SK3017 课程设计，题目四', 1001, 'KANBAN26');
+('KBN', '团队任务看板', 'SK3017 课程设计，题目四', 1001, 'Kbn26Q'),
+('STD', '课设讨论组', '第二个圈子，验证一人多圈', 1003, 'Stu7pR');
 
 INSERT INTO board_members (board_id, user_id, role) VALUES
-(1, 1001, 'owner'),
-(1, 1002, 'member'),
-(1, 1003, 'member');
+('KBN', 1001, 'owner'),
+('KBN', 1002, 'member'),
+('KBN', 1003, 'member'),
+('STD', 1003, 'owner'),
+('STD', 1001, 'member');
 
 -- -----------------------------------------------------------
 -- 任务：与前端原型的三列卡片一一对应
@@ -49,17 +52,20 @@ INSERT INTO board_members (board_id, user_id, role) VALUES
 -- -----------------------------------------------------------
 INSERT INTO tasks (board_id, title, description, status, priority, assignee_id, creator_id, due_date, sort_order) VALUES
 -- 待办
-(1, '设计数据库表结构', 'users 与 tasks 两张表，状态用枚举', 'todo', 'high',   1001, 1001, '2026-11-22', 10),
-(1, '编写登录页与看板页', '先出静态版，接口后接',               'todo', 'medium', 1003, 1001, '2026-11-23', 20),
-(1, '整理接口文档', 'URL、方法、参数、返回值四项',              'todo', 'low',    1001, 1001, '2026-11-25', 30),
+('KBN', '设计数据库表结构', 'users 与 tasks 两张表，状态用枚举', 'todo', 'high',   1001, 1001, '2026-11-22', 10),
+('KBN', '编写登录页与看板页', '先出静态版，接口后接',               'todo', 'medium', 1003, 1001, '2026-11-23', 20),
+('KBN', '整理接口文档', 'URL、方法、参数、返回值四项',              'todo', 'low',    1001, 1001, '2026-11-25', 30),
 -- 进行中
-(1, '实现任务 CRUD 接口', '增删改走 Ajax，统一返回 code/msg/data', 'doing', 'high',   1001, 1001, '2026-11-21', 10),
-(1, '拖拽持久化调试', '落列后调状态接口，刷新不丢',              'doing', 'medium', 1003, 1001, '2026-11-24', 20),
+('KBN', '实现任务 CRUD 接口', '增删改走 Ajax，统一返回 code/msg/data', 'doing', 'high',   1001, 1001, '2026-11-21', 10),
+('KBN', '拖拽持久化调试', '落列后调状态接口，刷新不丢',              'doing', 'medium', 1003, 1001, '2026-11-24', 20),
 -- 已完成
-(1, '搭建项目骨架并推送 Gitee', '目录、README、文档框架已上线',  'done', 'low', 1001, 1001, '2026-11-19', 10),
-(1, '读完课程设计要求', '确定走路线 B，选题目四',               'done', 'low', 1003, 1003, '2026-11-18', 20),
+('KBN', '搭建项目骨架并推送 Gitee', '目录、README、文档框架已上线',  'done', 'low', 1001, 1001, '2026-11-19', 10),
+('KBN', '读完课程设计要求', '确定走路线 B，选题目四',               'done', 'low', 1003, 1003, '2026-11-18', 20),
 -- 没分配负责人：会出现在左侧收件箱里，等整理
-(1, '整理会议纪要', '下次开会后分配负责人',                    'todo', 'medium', NULL, 1001, NULL, 40);
+('KBN', '整理会议纪要', '下次开会后分配负责人',                    'todo', 'medium', NULL, 1001, NULL, 40),
+-- 第二个圈子（STD）里的任务，切圈后能看到
+('STD', '确定讨论组分工', '圈主王芳负责排期',                      'todo', 'high',   1003, 1003, '2026-12-02', 10),
+('STD', '整理课设参考资料', '已收进 docs 目录',                    'done', 'low',    1001, 1001, '2026-11-28', 10);
 
 -- -----------------------------------------------------------
 -- 自检

@@ -1,16 +1,18 @@
 """任务增删改接口。
 
-权限（题目要求：只能编辑自己负责的任务）：
+权限：
 - 任务必须属于当前用户所在的协作圈
-- 编辑 / 删除：负责人是自己才行；没分配负责人的任务圈内成员都能改
+- 圈主：本圈任何卡片都能改、能删（看板模块里替成员收拾卡片）
+- 普通成员：负责人是自己才能改；没分配负责人的任务圈内成员都能改
 """
 from datetime import datetime
 
 from flask import request
 from flask_login import current_user, login_required
 
+from ..board_scope import current_board
 from ..extensions import db
-from ..models import BoardMember, Task
+from ..models import Board, BoardMember, Task
 from . import bp, fail, ok
 
 VALID_STATUS = {"todo", "doing", "done"}
@@ -28,6 +30,23 @@ def _payload():
 def _board_ids():
     """当前用户所在的协作圈 id 集合。"""
     return {m.board_id for m in BoardMember.query.filter_by(user_id=current_user.id)}
+
+
+def _owned_board_ids():
+    """当前用户当圈主的协作圈 id 集合。"""
+    return {b.id for b in Board.query.filter_by(owner_id=current_user.id)}
+
+
+def _can_edit(task, owned_board_ids):
+    """圈主能改本圈任何卡片；普通成员只能改自己负责的、或者还没分配负责人的。"""
+    if task.assignee_id is None or task.assignee_id == current_user.id:
+        return True
+    return task.board_id in owned_board_ids
+
+
+NO_PERMISSION_EDIT = "只能编辑自己负责的任务，圈主可以改本圈所有卡片"
+NO_PERMISSION_DELETE = "只能删除自己负责的任务，圈主可以删本圈所有卡片"
+NO_PERMISSION_MOVE = "只能移动自己负责的任务，圈主可以移动本圈所有卡片"
 
 
 def _task_json(task):
@@ -103,10 +122,11 @@ def create_task():
     board_ids = _board_ids()
     if not board_ids:
         return fail("你还没有加入任何协作圈")
-    try:
-        board_id = int(data.get("board_id") or min(board_ids))
-    except (TypeError, ValueError):
-        return fail("协作圈参数不合法")
+    # 默认落在当前正在看的圈子；显式传 board_id 时必须是自己的圈
+    board = current_board()
+    board_id = board.id if board else ""
+    if data.get("board_id"):
+        board_id = str(data["board_id"]).strip().upper()
     if board_id not in board_ids:
         return fail("无权在该圈子创建任务", status=403)
 
@@ -154,8 +174,8 @@ def update_task(task_id):
         return fail("任务不存在", status=404)
     if task.board_id not in _board_ids():
         return fail("无权访问该任务", status=403)
-    if task.assignee_id is not None and task.assignee_id != current_user.id:
-        return fail("只能编辑自己负责的任务", status=403)
+    if not _can_edit(task, _owned_board_ids()):
+        return fail(NO_PERMISSION_EDIT, status=403)
 
     data = _payload()
 
@@ -204,8 +224,8 @@ def delete_task(task_id):
         return fail("任务不存在", status=404)
     if task.board_id not in _board_ids():
         return fail("无权访问该任务", status=403)
-    if task.assignee_id is not None and task.assignee_id != current_user.id:
-        return fail("只能删除自己负责的任务", status=403)
+    if not _can_edit(task, _owned_board_ids()):
+        return fail(NO_PERMISSION_DELETE, status=403)
 
     db.session.delete(task)
     db.session.commit()
@@ -230,6 +250,7 @@ def batch_delete_tasks():
             return fail("任务 ID 不合法")
 
     board_ids = _board_ids()
+    owned_board_ids = _owned_board_ids()
     deleted, skipped = [], []
     for tid in dict.fromkeys(ids):  # 去重，重复 id 只处理一次
         task = db.session.get(Task, tid)
@@ -237,8 +258,8 @@ def batch_delete_tasks():
             skipped.append({"id": tid, "reason": "任务不存在"})
         elif task.board_id not in board_ids:
             skipped.append({"id": tid, "reason": "无权访问该任务"})
-        elif task.assignee_id is not None and task.assignee_id != current_user.id:
-            skipped.append({"id": tid, "reason": "只能删除自己负责的任务"})
+        elif not _can_edit(task, owned_board_ids):
+            skipped.append({"id": tid, "reason": NO_PERMISSION_DELETE})
         else:
             db.session.delete(task)
             deleted.append(tid)
@@ -263,6 +284,7 @@ def reorder_tasks():
         return fail("缺少排序数据")
 
     board_ids = _board_ids()
+    owned_board_ids = _owned_board_ids()
     updated, skipped = 0, []
 
     for col in columns:
@@ -290,8 +312,8 @@ def reorder_tasks():
             if task.board_id not in board_ids:
                 skipped.append({"id": tid, "reason": "无权访问该任务"})
                 continue
-            if task.assignee_id is not None and task.assignee_id != current_user.id:
-                skipped.append({"id": tid, "reason": "只能移动自己负责的任务"})
+            if not _can_edit(task, owned_board_ids):
+                skipped.append({"id": tid, "reason": NO_PERMISSION_MOVE})
                 continue
 
             task.status = status

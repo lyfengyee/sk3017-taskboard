@@ -32,15 +32,19 @@ class User(UserMixin, db.Model):
 
 
 class Board(db.Model):
-    """多人协作圈。"""
+    """多人协作圈。
+
+    id 是 3 位大写字母（如 QKB），和 4 位数字的用户 ID 一眼能区分；
+    invite_code 是 6 位随机字母数字，一人可以加入多个圈。
+    """
 
     __tablename__ = "boards"
 
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(db.String(3), primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     description = db.Column(db.String(255))
     owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    invite_code = db.Column(db.String(8), nullable=False, unique=True)
+    invite_code = db.Column(db.String(6), nullable=False, unique=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
 
     owner = db.relationship("User", foreign_keys=[owner_id])
@@ -52,7 +56,7 @@ class BoardMember(db.Model):
 
     __tablename__ = "board_members"
 
-    board_id = db.Column(db.Integer, db.ForeignKey("boards.id"), primary_key=True)
+    board_id = db.Column(db.String(3), db.ForeignKey("boards.id"), primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
     role = db.Column(db.Enum("owner", "member"), nullable=False, default="member")
     joined_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
@@ -67,7 +71,7 @@ class Task(db.Model):
     __tablename__ = "tasks"
 
     id = db.Column(db.Integer, primary_key=True)
-    board_id = db.Column(db.Integer, db.ForeignKey("boards.id"), nullable=False)
+    board_id = db.Column(db.String(3), db.ForeignKey("boards.id"), nullable=False)
     title = db.Column(db.String(120), nullable=False)
     description = db.Column(db.Text)
     status = db.Column(db.Enum("todo", "doing", "done"), nullable=False, default="todo")
@@ -125,7 +129,7 @@ class CardSend(db.Model):
     task_id = db.Column(
         db.Integer, db.ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False
     )
-    board_id = db.Column(db.Integer, db.ForeignKey("boards.id"), nullable=False)
+    board_id = db.Column(db.String(3), db.ForeignKey("boards.id"), nullable=False)
     sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     receiver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     status = db.Column(
